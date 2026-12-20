@@ -186,7 +186,7 @@
     add('CPU', best(cpuT, [/package|tctl|tdie/i, /core.*max|average|cpu/i], maxOf));
     add('Obciążenie CPU', best(cpuL, [/razem|total/i], (l) => l[0]));
     add('GPU', best(gpuT, [/core|gpu|edge|junction/i], maxOf));
-    add('Pamięć', mem[0]);
+    add('Pamięć', mem.find((x) => /^total memory$/i.test(x.hw)) || mem.find((x) => x.hw === 'Pamięć') || mem[0]);
     add('Bateria', bat[0]);
     add('Temperatura baterii', batT[0]);
     if (!cpuT.length && !gpuT.length) add('Temperatura', maxOf(sysT));
