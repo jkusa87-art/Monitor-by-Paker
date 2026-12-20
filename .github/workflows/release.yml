@@ -181,7 +181,10 @@ jobs:
           if (Test-Path (Join-Path $root 'Monitor by Paker.exe')) { throw "application executable remains after uninstall" }
           if (-not (Test-Path (Join-Path $root 'user-preserved.txt'))) { throw "uninstall removed user file" }
           Remove-Item -LiteralPath (Join-Path $root 'user-preserved.txt') -Force
-          Remove-Item -LiteralPath $root -Force
+          if (Test-Path -LiteralPath $root) {
+            if ((Get-ChildItem -LiteralPath $root -Force).Count -ne 0) { throw "unexpected files remain after uninstall" }
+            [System.IO.Directory]::Delete([string]$root)
+          }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Monitor-*.exe", if-no-files-found: error }
   android:
