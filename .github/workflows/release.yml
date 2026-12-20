@@ -74,6 +74,26 @@ jobs:
         run: |
           npm install
           npm run dist:win -- --publish never
+      - name: Verify and smoke-test the sensor helper
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path desktop/dist/win-unpacked/resources/helper).Path
+          foreach ($f in 'PakerSensors.exe','LibreHardwareMonitorLib.dll','HidSharp.dll') { if (-not (Test-Path (Join-Path $dir $f))) { throw "$f missing in packaged helper" } }
+          $name = 'paker-monitor-' + [guid]::NewGuid().ToString('N')
+          $srv = New-Object System.IO.Pipes.NamedPipeServerStream($name, [System.IO.Pipes.PipeDirection]::In, 1, [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::Asynchronous)
+          $p = Start-Process -FilePath (Join-Path $dir 'PakerSensors.exe') -ArgumentList '--pipe',$name,'--interval','500' -PassThru -WindowStyle Hidden
+          $task = $srv.WaitForConnectionAsync()
+          if (-not $task.Wait(30000)) { try { Stop-Process -Id $p.Id -Force } catch {}; throw 'helper did not connect to the pipe' }
+          $r = New-Object System.IO.StreamReader($srv)
+          $line = $r.ReadLine()
+          try { Stop-Process -Id $p.Id -Force } catch {}
+          $srv.Dispose()
+          if (-not $line) { throw 'helper sent nothing' }
+          $o = $line | ConvertFrom-Json
+          if ($o.v -ne 1) { throw 'bad protocol version' }
+          Write-Host "sensors: $($o.s.Count), admin: $($o.admin), cpu-temperature driver: $($o.driver)"
+          $o.s | Select-Object -First 30 | ForEach-Object { Write-Host ("  {0} | {1} | {2} | {3} = {4}" -f $_[2], $_[1], $_[3], $_[4], $_[5]) }
+          if ($o.s.Count -lt 1) { Write-Warning 'helper returned no sensors on this runner' }
       - name: Build installer (NSIS)
         shell: pwsh
         env:
