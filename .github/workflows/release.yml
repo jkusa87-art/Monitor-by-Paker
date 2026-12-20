@@ -270,8 +270,6 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Test Android install, update and launch
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          REQUIRE_SIGNING: ${{ needs.version.outputs.release }}
         with:
           api-level: 30
           target: google_apis
@@ -279,20 +277,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            if [[ "$REQUIRE_SIGNING" == true ]]; then
-              test -s previous/Monitor-Android.apk
-              adb install previous/Monitor-Android.apk
-              adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity
-              adb shell pidof io.github.jkusa87art.monitor
-            fi
-            adb install -r Monitor-Android.apk
-            adb shell am force-stop io.github.jkusa87art.monitor
-            adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity
-            adb shell pidof io.github.jkusa87art.monitor
-            adb shell dumpsys package io.github.jkusa87art.monitor | tr -d '\r' | grep -E 'versionCode=102([[:space:]]|$)'
-            adb uninstall io.github.jkusa87art.monitor
+          script: bash -euo pipefail -c 'test -s previous/Monitor-Android.apk; adb install previous/Monitor-Android.apk; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb install -r Monitor-Android.apk; adb shell am force-stop io.github.jkusa87art.monitor; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb shell dumpsys package io.github.jkusa87art.monitor | tr -d "\r" | grep -E "versionCode=102([[:space:]]|$)"; adb uninstall io.github.jkusa87art.monitor'
       - if: env.UNSIGNED_APK != 'true'
         uses: actions/upload-artifact@v4
         with: { name: android, path: Monitor-Android.apk, if-no-files-found: error }
