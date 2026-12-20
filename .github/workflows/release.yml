@@ -64,6 +64,7 @@ jobs:
         run: |
           dotnet publish desktop/helper-src -c Release -o desktop/helper-bin
           if ($LASTEXITCODE -ne 0) { throw "helper build failed" }
+          Get-ChildItem desktop/helper-bin | Format-Table Name, Length
           if (-not (Test-Path desktop/helper-bin/PakerSensors.exe)) { throw "PakerSensors.exe missing" }
           if (-not (Test-Path desktop/helper-bin/LibreHardwareMonitorLib.dll)) { throw "LibreHardwareMonitorLib.dll missing" }
           Set-Content -Path desktop/helper-bin/THIRD-PARTY-NOTICE.txt -Value "LibreHardwareMonitorLib - Mozilla Public License 2.0. Source code: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor. Used unmodified."
