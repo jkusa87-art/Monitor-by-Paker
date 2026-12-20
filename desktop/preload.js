@@ -1,0 +1,10 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('paker', {
+  open: (o) => ipcRenderer.invoke('open', o),
+  saveAs: (name, data) => ipcRenderer.invoke('saveAs', name, data),
+  write: (token, data) => ipcRenderer.invoke('write', token, data),
+  monStart: (o) => ipcRenderer.invoke('monStart', o),
+  monRead: () => ipcRenderer.invoke('monRead'),
+  monNotify: (title, body) => ipcRenderer.invoke('monNotify', title, body),
+  monWidget: (act) => ipcRenderer.invoke('monWidget', act),
+});
