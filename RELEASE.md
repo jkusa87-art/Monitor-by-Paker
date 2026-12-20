@@ -1,5 +1,7 @@
-## Monitor by Paker 0.1.1
-- Pierwsza wersja. Lista czujników (temperatury, obciążenie, zegary, wentylatory, napięcia, bateria), wykres na żywo, alarmy temperatury, historia z eksportem do CSV.
-- Windows: odczyt przez LibreHardwareMonitor (pomocnik uruchamiany jako administrator; temperatury procesora wymagają sterownika PawnIO instalowanego przez użytkownika). Linux: /sys i /proc. Android: bateria, pamięć, miejsce i strefy termiczne – tyle, ile udostępnia system.
-- Widżet na pulpicie (komputer), 14 języków. Program niczego nie wysyła do internetu.
-- Wydanie z podpisanym APK na Androida.
+## Monitor by Paker 0.1.2
+- Dodano rzeczywisty test Androida: instalacja publicznego 0.1.1, aktualizacja do 0.1.2, uruchomienie aplikacji, kontrola `versionCode 102` i odinstalowanie na emulatorze.
+- Dodano rzeczywisty test Windows: instalacja 0.1.1, aktualizacja do 0.1.2, odinstalowanie oraz zachowanie pliku użytkownika.
+- Wydanie jest tworzone wyłącznie z dokładnego aktualnego commitu `main`; istniejący tag lub release blokuje proces.
+- Publiczny draft jest ponownie pobierany, a dokładny zestaw plików i `SHA256SUMS.txt` są sprawdzane przed upublicznieniem.
+- Podpisany APK zachowuje certyfikat Paker i ma ściśle większy `versionCode`. Bez klucza APK nie jest publikowany.
+- Zachowano wszystkie funkcje, wersję przeglądarkową i 14 języków.
