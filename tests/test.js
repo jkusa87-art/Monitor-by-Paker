@@ -127,6 +127,10 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   const tiles = M.pickTiles(a).map((t) => t.key + '=' + t.sensor.name);
   assert.ok(tiles.includes('CPU=Package id 0') && tiles.includes('Obciążenie CPU=Procesor – razem') && tiles.includes('Pamięć=Pamięć') && tiles.includes('Bateria=Poziom naładowania'));
   assert.ok(M.pickTiles([]).length === 0);
+  const lhm = [['/vm/l', 'Virtual Memory', 'Memory', 'Load', 'Memory', 24.5], ['/tm/l', 'Total Memory', 'Memory', 'Load', 'Memory', 37], ['/c/t', 'AMD EPYC', 'Cpu', 'Temperature', 'Core (Tctl/Tdie)', 0],
+    ['/c/d', 'AMD EPYC', 'Cpu', 'Temperature', 'Core Max Distance to TjMax', 40], ['/c/l', 'AMD EPYC', 'Cpu', 'Load', 'CPU Total', 58.3], ['/c/c', 'AMD EPYC', 'Cpu', 'Load', 'CPU Core #1', 50]];
+  const lhmTiles = M.pickTiles(M.normalizeRows(lhm)).map((t) => t.key + '=' + t.sensor.value);
+  assert.deepStrictEqual(lhmTiles, ['Obciążenie CPU=58.3', 'Pamięć=37']);                // zerowa i „odległość od TjMax” nie są temperaturą procesora
 
   /* ---- nvidia-smi ---- */
   const nv = M.parseNvidiaSmi('NVIDIA GeForce RTX 3060, 61, 17, 1024, 12288, 45.20, 35\n\nbłędny wiersz\n');

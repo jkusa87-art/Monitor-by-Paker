@@ -94,6 +94,34 @@ jobs:
           Write-Host "sensors: $($o.s.Count), admin: $($o.admin), cpu-temperature driver: $($o.driver)"
           $o.s | Select-Object -First 30 | ForEach-Object { Write-Host ("  {0} | {1} | {2} | {3} = {4}" -f $_[2], $_[1], $_[3], $_[4], $_[5]) }
           if ($o.s.Count -lt 1) { Write-Warning 'helper returned no sensors on this runner' }
+      - name: Test the helper through the app engine (real named pipe)
+        shell: pwsh
+        run: |
+          @'
+          const path = require('path'), fs = require('fs'), os = require('os'), net = require('net');
+          const { spawn, execFile } = require('child_process');
+          const core = require(path.resolve('desktop/app/core.js'));
+          const createEngine = require(path.resolve('desktop/engine.js'));
+          const helperPath = path.resolve('desktop/dist/win-unpacked/resources/helper/PakerSensors.exe');
+          async function run(elevate) {
+            const eng = createEngine({ core, fs, os, path, net, execFile, spawn, platform: 'win32', helperPath, tmpdir: os.tmpdir() });
+            await eng.start({ elevate });
+            const t0 = Date.now(); let s = eng.read();
+            while (Date.now() - t0 < 40000) { s = eng.read(); if (s.mode === 'helper') break; await new Promise((r) => setTimeout(r, 500)); }
+            console.log('elevate=' + elevate, 'mode=' + s.mode, 'status=' + s.status, 'sensors=' + s.sensors.length, 'admin=' + s.admin);
+            eng.stop();
+            return s.mode === 'helper';
+          }
+          (async () => {
+            const a = await run(false);
+            let b = false; try { b = await run(true); } catch (e) { console.log('elevated launch error', String(e)); }
+            console.log('direct:', a, 'elevated:', b);
+            if (!a) process.exit(1);
+            process.exit(0);
+          })();
+          '@ | Set-Content -Path helper-engine-test.js -Encoding utf8
+          node helper-engine-test.js
+          if ($LASTEXITCODE -ne 0) { throw "engine/helper integration test failed" }
       - name: Build installer (NSIS)
         shell: pwsh
         env:
