@@ -245,12 +245,14 @@ jobs:
             [[ "$code" -gt "$previous_code" ]]
           fi
           if [[ -n "${PAKER_KS_FILE:-}" ]]; then
-            apk_cert=$("$tools" verify --print-certs Monitor-Android.apk | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort -u)
-            ks_cert=$(keytool -exportcert -keystore "$PAKER_KS_FILE" -storepass "$PAKER_KS_PASS" -alias paker | openssl dgst -sha256 -binary | xxd -p -c 256)
-            [[ -n "$apk_cert" && "$apk_cert" == "$ks_cert" ]]
+            cert() { "$tools" verify --print-certs "$1" | grep -F 'certificate SHA-256 digest:' | sed 's/.*certificate SHA-256 digest: //' | tr '[:upper:]' '[:lower:]' | sort -u; }
+            apk_cert=$(cert Monitor-Android.apk)
+            ks_cert=$(keytool -exportcert -keystore "$PAKER_KS_FILE" -storepass "$PAKER_KS_PASS" -alias paker | sha256sum | cut -d' ' -f1)
+            [[ "$apk_cert" =~ ^[0-9a-f]{64}$ && "$ks_cert" =~ ^[0-9a-f]{64}$ && "$apk_cert" == "$ks_cert" ]]
+            echo "Built APK certificate: $apk_cert"
             if [[ -n "$previous" ]]; then
               gh release download "$previous" --pattern Monitor-Android.apk --dir previous
-              old=$("$tools" verify --print-certs previous/Monitor-Android.apk | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort -u)
+              old=$(cert previous/Monitor-Android.apk)
               old_code=$("$aapt" dump badging previous/Monitor-Android.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
               [[ -n "$old" && "$apk_cert" == "$old" ]]
               [[ "$old_code" =~ ^[0-9]+$ && "$code" -gt "$old_code" ]]
