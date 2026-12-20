@@ -349,9 +349,11 @@ jobs:
           (cd verify && sha256sum -c SHA256SUMS.txt)
           [[ $(wc -l < verify/SHA256SUMS.txt) -eq $(("${#files[@]}" - 1)) ]]
 
+          target=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .target_commitish)
+          [[ "$target" == "$GITHUB_SHA" ]]
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f draft=false -f make_latest=true >/dev/null
           tag_sha=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
           if [[ -z "$tag_sha" ]]; then tag_sha=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
           [[ "$tag_sha" == "$GITHUB_SHA" ]]
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f draft=false -f make_latest=true >/dev/null
           created=false
           trap - EXIT
