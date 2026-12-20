@@ -1,7 +1,6 @@
 name: Build and verify Monitor
 on:
   push:
-    tags: ['v*']
     branches: ['test-*', 'wydaj-v*']
   pull_request:
   workflow_dispatch:
@@ -23,9 +22,26 @@ jobs:
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           grep -F "?: '$v'" android/app/build.gradle
           grep -F "!define VERSION \"$v\"" desktop/installer/monitor.nsi
+          grep -F "<Version>$v</Version>" desktop/helper-src/PakerSensors.csproj
+          IFS=. read -r MA MI PA <<< "$v"
+          [[ "$MI" -lt 100 && "$PA" -lt 100 ]]
+          code=$((10#$MA*10000 + 10#$MI*100 + 10#$PA))
+          grep -F "?: '$code'" android/app/build.gradle
+
           publish=false
-          if [[ "$GITHUB_REF" == refs/tags/* || "$GITHUB_REF" == refs/heads/wydaj-v* ]]; then
-            [[ "$GITHUB_REF_NAME" == "v$v" || "$GITHUB_REF_NAME" == "wydaj-v$v" ]]
+          if [[ "$GITHUB_REF" == refs/heads/wydaj-v* ]]; then
+            [[ "$GITHUB_REF_NAME" == "wydaj-v$v" ]]
+            main_sha=$(git ls-remote origin refs/heads/main | cut -f1)
+            [[ -n "$main_sha" && "$GITHUB_SHA" == "$main_sha" ]]
+            tag="v$v"
+            ! git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1
+            ! gh release view "$tag" >/dev/null 2>&1
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+            if [[ -n "$previous" ]]; then
+              [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+              [[ "$previous" != "$tag" ]]
+              [[ "$(printf '%s\n' "${previous#v}" "$v" | sort -V | tail -1)" == "$v" ]]
+            fi
             publish=true
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -35,6 +51,7 @@ jobs:
           ./sync.sh
           git diff --exit-code -- web desktop/app android/app/src/main/assets
           node tests/test.js
+          node tests/release.cjs
           for f in shared/*.js web/*.js desktop/*.js; do node --check "$f"; done
   desktop-linux:
     needs: version
@@ -136,6 +153,35 @@ jobs:
           Pop-Location
           Copy-Item "desktop\installer\Monitor-Setup-$env:VERSION.exe" Monitor-Windows.exe
           Copy-Item Monitor-Windows.exe "Monitor-Setup-$env:VERSION.exe"
+      - name: Test Windows upgrade and uninstall lifecycle
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force previous | Out-Null
+          gh release download v0.1.0 --pattern Monitor-Setup-0.1.0.exe --dir previous
+          if ($LASTEXITCODE -ne 0) { throw "previous installer download failed" }
+          $old = Start-Process -FilePath previous/Monitor-Setup-0.1.0.exe -ArgumentList '/S' -Wait -PassThru
+          if ($old.ExitCode -ne 0) { throw "0.1.0 install failed" }
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerMonitor'
+          $before = Get-ItemProperty $key
+          if ($before.DisplayVersion -ne '0.1.0') { throw "wrong installed previous version" }
+          $root = $before.InstallLocation
+          if (-not (Test-Path (Join-Path $root 'Monitor by Paker.exe'))) { throw "previous executable missing" }
+          Set-Content -Path (Join-Path $root 'user-preserved.txt') -Value 'keep'
+          $current = Start-Process -FilePath "Monitor-Setup-$env:VERSION.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($current.ExitCode -ne 0) { throw "upgrade failed" }
+          $after = Get-ItemProperty $key
+          if ($after.DisplayVersion -ne $env:VERSION) { throw "registry version was not upgraded" }
+          if (-not (Test-Path (Join-Path $root 'user-preserved.txt'))) { throw "user file lost during upgrade" }
+          $un = Start-Process -FilePath (Join-Path $root 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0) { throw "uninstall failed" }
+          if (Test-Path $key) { throw "uninstall registry key remains" }
+          if (Test-Path (Join-Path $root 'Monitor by Paker.exe')) { throw "application executable remains after uninstall" }
+          if (-not (Test-Path (Join-Path $root 'user-preserved.txt'))) { throw "uninstall removed user file" }
+          Remove-Item -LiteralPath (Join-Path $root 'user-preserved.txt') -Force
+          Remove-Item -LiteralPath $root -Force
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Monitor-*.exe", if-no-files-found: error }
   android:
@@ -190,18 +236,27 @@ jobs:
           badging=$("$aapt" dump badging Monitor-Android.apk)
           [[ "$badging" == *"name='io.github.jkusa87art.monitor'"* && "$badging" == *"versionCode='$code'"* && "$badging" == *"versionName='$APP_VERSION'"* ]]
           previous=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          if [[ -n "${PAKER_KS_FILE:-}" && -z "$previous" ]]; then
-            echo 'First release: nothing to compare the signature with.'
-          elif [[ -n "${PAKER_KS_FILE:-}" ]] && ! gh release download "$previous" --pattern Monitor-Android.apk --dir previous 2>/dev/null; then
-            echo 'The previous release has no APK: nothing to compare the signature with.'
-          elif [[ -n "${PAKER_KS_FILE:-}" ]]; then
-            cert() { "$tools" verify --print-certs "$1" | grep 'certificate SHA-256 digest:' | sort; }
-            old=$(cert previous/Monitor-Android.apk)
-            new=$(cert Monitor-Android.apk)
-            [[ -n "$old" && "$new" == "$old" ]]
-            old_code=$("$aapt" dump badging previous/Monitor-Android.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
-            [[ "$old_code" =~ ^[0-9]+$ && "$code" -gt "$old_code" ]]
+          if [[ -n "$previous" ]]; then
+            [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            IFS=. read -r PM Pm Pp <<< "${previous#v}"
+            previous_code=$((10#$PM*10000 + 10#$Pm*100 + 10#$Pp))
+            [[ "$code" -gt "$previous_code" ]]
+          fi
+          if [[ -n "${PAKER_KS_FILE:-}" ]]; then
+            apk_cert=$("$tools" verify --print-certs Monitor-Android.apk | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort -u)
+            ks_cert=$(keytool -exportcert -keystore "$PAKER_KS_FILE" -storepass "$PAKER_KS_PASS" -alias paker | openssl dgst -sha256 -binary | xxd -p -c 256)
+            [[ -n "$apk_cert" && "$apk_cert" == "$ks_cert" ]]
+            if [[ -n "$previous" ]] && gh release download "$previous" --pattern Monitor-Android.apk --dir previous 2>/dev/null; then
+              old=$( "$tools" verify --print-certs previous/Monitor-Android.apk | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort -u )
+              old_code=$("$aapt" dump badging previous/Monitor-Android.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
+              [[ -n "$old" && "$apk_cert" == "$old" ]]
+              [[ "$old_code" =~ ^[0-9]+$ && "$code" -gt "$old_code" ]]
+            fi
+            echo "Signed Android certificate: $apk_cert"
             echo 'Android signing certificate and increasing versionCode match.'
+          elif [[ "$REQUIRE_SIGNING" == true ]]; then
+            [[ "${UNSIGNED_APK:-}" == true ]]
+            echo 'No signed APK will be published.'
           fi
       - if: env.UNSIGNED_APK != 'true'
         uses: actions/upload-artifact@v4
@@ -231,15 +286,52 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$VERSION"
-          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists'; exit 1; fi
-          previous=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          if [[ -n "$previous" ]]; then
-            [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$previous" != "$tag" ]]
-            [[ "$(printf '%s\n' "${previous#v}" "$VERSION" | sort -V | tail -1)" == "$VERSION" ]]
-          fi
-          existing=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
-          if [[ -z "$existing" ]]; then existing=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
-          [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
-          (cd dist && files=(Monitor-Windows.exe Monitor-Setup-"$VERSION".exe Monitor-Linux.AppImage) && { [[ ! -f Monitor-Android.apk ]] || files+=(Monitor-Android.apk); } && sha256sum "${files[@]}" > SHA256SUMS.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Monitor by Paker $tag" --notes-file RELEASE.md dist/*
-          gh release edit "$tag" --draft=false --latest
+          release_id=
+          created=false
+          cleanup() {
+            rc=$?
+            if [[ "$rc" -ne 0 && "$created" == true && -n "$release_id" ]]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$release_id" || true
+              remote=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+              if [[ "$remote" == "$GITHUB_SHA" ]]; then git push origin ":refs/tags/$tag" || true; fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+
+          main_sha=$(git ls-remote origin refs/heads/main | cut -f1)
+          [[ -n "$main_sha" && "$GITHUB_SHA" == "$main_sha" ]]
+          ! git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1
+          ! gh release view "$tag" >/dev/null 2>&1
+
+          files=(Monitor-Windows.exe "Monitor-Setup-$VERSION.exe" Monitor-Linux.AppImage)
+          if [[ -f dist/Monitor-Android.apk ]]; then files+=(Monitor-Android.apk); fi
+          for name in "${files[@]}"; do [[ -s "dist/$name" ]]; done
+          (cd dist && sha256sum "${files[@]}" > SHA256SUMS.txt)
+          files+=(SHA256SUMS.txt)
+
+          args=()
+          for name in "${files[@]}"; do args+=("dist/$name"); done
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Monitor by Paker $tag" --notes-file RELEASE.md "${args[@]}"
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\") | .id" | head -1)
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          created=true
+
+          mapfile -t actual < <(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[].name' | sort)
+          mapfile -t expected < <(printf '%s\n' "${files[@]}" | sort)
+          [[ "${actual[*]}" == "${expected[*]}" ]]
+
+          mkdir verify
+          while IFS=$'\t' read -r id name; do
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "verify/$name"
+            [[ -s "verify/$name" ]]
+          done < <(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.id,.name] | @tsv')
+          (cd verify && sha256sum -c SHA256SUMS.txt)
+          [[ $(wc -l < verify/SHA256SUMS.txt) -eq $(("${#files[@]}" - 1)) ]]
+
+          tag_sha=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
+          if [[ -z "$tag_sha" ]]; then tag_sha=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
+          [[ "$tag_sha" == "$GITHUB_SHA" ]]
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f draft=false -f make_latest=true >/dev/null
+          created=false
+          trap - EXIT
