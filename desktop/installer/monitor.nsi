@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Monitor by Paker"
 !define EXE "Monitor by Paker.exe"
 !ifndef VERSION
-  !define VERSION "0.1.1"
+  !define VERSION "0.1.2"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
@@ -330,6 +330,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\硬件监控 by Paker.lnk"
   Delete "$SMPROGRAMS\Monitor by Paker.lnk"
   !include "uninstall-files.nsh"
+  Delete "$INSTDIR\license.txt"
   Delete "$INSTDIR\Odinstaluj.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
