@@ -175,7 +175,8 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   assert.strictEqual(engW.read().sensors[0].value, 55.5);
   client.write(line(61.5, [['/fan', 'Płyta', 'Motherboard', 'Fan', 'Fan #1', 900]])); await new Promise((r) => setTimeout(r, 80));
   sn = engW.read(); assert.strictEqual(sn.sensors[0].value, 61.5); assert.strictEqual(sn.sensors.length, 2);
-  client.write(Buffer.alloc(5 * 1024 * 1024, 97)); await new Promise((r) => setTimeout(r, 150)); // zbyt długi wiersz: połączenie jest zamykane
+  client.write(Buffer.alloc(5 * 1024 * 1024, 97)); // zbyt długi wiersz: połączenie jest zamykane
+  for (let i = 0; i < 100 && engW.info().mode === 'helper'; i++) await new Promise((r) => setTimeout(r, 50));
   assert.notStrictEqual(engW.info().mode, 'helper');
   engW.stop(); c2.destroy(); if (client) client.destroy();
   assert.ok(fsr.readdirSync(dir).filter((f) => f.endsWith('.sock')).length === 0);
