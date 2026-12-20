@@ -1,0 +1,53 @@
+{
+  "id": "monitor",
+  "name": "Monitor by Paker",
+  "nameEn": "Monitor by Paker",
+  "repo": "jkusa87-art/Monitor-by-Paker",
+  "asset": "Monitor-Windows.exe",
+  "silentArgs": "/S",
+  "uninstallKey": "PakerMonitor",
+  "exe": "Monitor by Paker.exe",
+  "icon": "https://jkusa87-art.github.io/img/monitor.png",
+  "page": "https://jkusa87-art.github.io/Monitor-by-Paker/",
+  "web": "https://jkusa87-art.github.io/Monitor-by-Paker/",
+  "android": {
+    "package": "io.github.jkusa87art.monitor",
+    "asset": "Monitor-Android.apk"
+  },
+  "about": {
+    "pl": "Monitor temperatur, obciążenia, zegarów, wentylatorów, napięć i baterii: lista czujników, wykres na żywo, alarmy przegrzania, historia z eksportem do CSV i widżet na pulpicie. Windows korzysta z LibreHardwareMonitor, Linux z /sys, Android pokazuje to, co udostępnia system.",
+    "en": "Monitor for temperatures, load, clocks, fans, voltages and battery: a sensor list, live chart, overheating alarms, history with CSV export and a desktop widget. Windows uses LibreHardwareMonitor, Linux reads /sys, Android shows what the system exposes.",
+    "de": "Monitor für Temperaturen, Auslastung, Takte, Lüfter, Spannungen und Akku: Sensorliste, Live-Diagramm, Überhitzungsalarme, Verlauf mit CSV-Export und Desktop-Widget. Windows nutzt LibreHardwareMonitor, Linux liest /sys, Android zeigt, was das System bereitstellt.",
+    "fr": "Moniteur de températures, charge, fréquences, ventilateurs, tensions et batterie : liste des capteurs, graphique en direct, alarmes de surchauffe, historique avec export CSV et widget de bureau. Windows utilise LibreHardwareMonitor, Linux lit /sys, Android affiche ce que le système expose.",
+    "es": "Monitor de temperaturas, carga, frecuencias, ventiladores, voltajes y batería: lista de sensores, gráfico en vivo, alarmas de sobrecalentamiento, historial con exportación a CSV y widget de escritorio. Windows usa LibreHardwareMonitor, Linux lee /sys y Android muestra lo que expone el sistema.",
+    "it": "Monitor di temperature, carico, frequenze, ventole, tensioni e batteria: elenco dei sensori, grafico in tempo reale, allarmi di surriscaldamento, cronologia con esportazione CSV e widget sul desktop. Windows usa LibreHardwareMonitor, Linux legge /sys, Android mostra ciò che espone il sistema.",
+    "pt": "Monitor de temperaturas, carga, frequências, ventoinhas, tensões e bateria: lista de sensores, gráfico em tempo real, alarmes de sobreaquecimento, histórico com exportação CSV e widget no ambiente de trabalho. O Windows usa o LibreHardwareMonitor, o Linux lê /sys e o Android mostra o que o sistema disponibiliza.",
+    "nl": "Monitor voor temperaturen, belasting, kloksnelheden, ventilatoren, spanningen en batterij: sensorlijst, live grafiek, oververhittingsalarmen, geschiedenis met CSV-export en bureaubladwidget. Windows gebruikt LibreHardwareMonitor, Linux leest /sys en Android toont wat het systeem aanbiedt.",
+    "cs": "Monitor teplot, zátěže, frekvencí, ventilátorů, napětí a baterie: seznam senzorů, graf naživo, alarmy přehřátí, historie s exportem do CSV a widget na ploše. Windows používá LibreHardwareMonitor, Linux čte /sys a Android ukazuje to, co systém poskytuje.",
+    "sk": "Monitor teplôt, záťaže, frekvencií, ventilátorov, napätí a batérie: zoznam senzorov, graf naživo, alarmy prehriatia, história s exportom do CSV a widget na ploche. Windows používa LibreHardwareMonitor, Linux číta /sys a Android ukazuje to, čo systém poskytuje.",
+    "uk": "Монітор температур, навантаження, частот, вентиляторів, напруг і батареї: список датчиків, графік наживо, сигнали перегріву, історія з експортом у CSV і віджет на робочому столі. Windows використовує LibreHardwareMonitor, Linux читає /sys, Android показує те, що надає система.",
+    "ru": "Монитор температур, нагрузки, частот, вентиляторов, напряжений и батареи: список датчиков, график в реальном времени, сигналы перегрева, история с экспортом в CSV и виджет на рабочем столе. Windows использует LibreHardwareMonitor, Linux читает /sys, Android показывает то, что предоставляет система.",
+    "tr": "Sıcaklık, yük, saat hızı, fan, voltaj ve pil izleyicisi: sensör listesi, canlı grafik, aşırı ısınma alarmları, CSV dışa aktarmalı geçmiş ve masaüstü widget’ı. Windows LibreHardwareMonitor kullanır, Linux /sys okur, Android sistemin sunduğunu gösterir.",
+    "zh": "温度、负载、频率、风扇、电压和电池监控：传感器列表、实时图表、过热警报、可导出 CSV 的历史记录和桌面小组件。Windows 使用 LibreHardwareMonitor，Linux 读取 /sys，Android 显示系统开放的数据。"
+  },
+  "platforms": {
+    "pl": "Windows · Android · Linux · przeglądarka",
+    "en": "Windows · Android · Linux · web",
+    "de": "Windows · Android · Linux · Web",
+    "fr": "Windows · Android · Linux · web",
+    "es": "Windows · Android · Linux · web",
+    "it": "Windows · Android · Linux · web",
+    "pt": "Windows · Android · Linux · web",
+    "nl": "Windows · Android · Linux · web",
+    "cs": "Windows · Android · Linux · prohlížeč",
+    "sk": "Windows · Android · Linux · prehliadač",
+    "uk": "Windows · Android · Linux · браузер",
+    "ru": "Windows · Android · Linux · браузер",
+    "tr": "Windows · Android · Linux · tarayıcı",
+    "zh": "Windows · Android · Linux · 网页版"
+  },
+  "downloads": {
+    "linux": "Monitor-Linux.AppImage"
+  },
+  "category": "narzedzia"
+}

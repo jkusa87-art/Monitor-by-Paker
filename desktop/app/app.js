@@ -1,0 +1,392 @@
+/* Monitor by Paker — interfejs (komputer: Electron, Android: WebView, strona: przeglądarka) */
+(function () {
+  const M = window.PakerMon;
+  const desktop = !!(window.paker && window.paker.monRead), android = !!(window.PakerAndroid && window.PakerAndroid.monRead);
+  const widgetMode = desktop && location.hash === '#widget';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('paker-monitor-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('paker-monitor-' + k, JSON.stringify(v)); } catch (e) { /* brak miejsca */ } },
+  };
+
+  /* ====================== język ====================== */
+  const I = window.PakerI18n;
+  const LANG = I.pick(store.get('lang', ''), navigator.languages && navigator.languages.length ? navigator.languages : navigator.language);
+  const T = I.translator(LANG);
+  const NAME = I.APP_NAMES[LANG] || I.APP_NAMES.en;
+  document.documentElement.lang = LANG;
+  document.title = NAME;
+  if (android && window.PakerAndroid.setLang) window.PakerAndroid.setLang(LANG);
+  /* nazwy czujników wytwarzane przez program są po polsku (klucze tłumaczeń); nazwy ze sprzętu zostają bez zmian */
+  const tn = (s) => { const m = /^Rdzeń (\d+)$/.exec(s); return m ? T('Rdzeń {n}', { n: m[1] }) : T(s); };
+
+  /* ====================== ustawienia i stan ====================== */
+  const cfg = Object.assign({ f: false, interval: 1000, elevate: true, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 1000, scope: 'chart' }, store.get('cfg', {}));
+  if (!Array.isArray(cfg.rules)) cfg.rules = M.DEFAULT_RULES.map((r) => Object.assign({}, r));
+  const saveCfg = () => store.set('cfg', cfg);
+  const fv = (s) => M.fmtValue(s.type, s.value, { f: cfg.f });
+  const hist = new M.History(3600);
+  const astate = M.newAlertState();
+  let cur = [], info = { mode: 'none', status: 'idle' }, alog = store.get('alog', []);
+
+  /* ====================== układ ====================== */
+  const GROUPS = { temp: ['temp'], load: ['load', 'level', 'control'], fan: ['fan'], clock: ['clock', 'frequency'], power: ['power', 'voltage', 'current'] };
+  const PAL = ['#3b9eff', '#f5b53d', '#34c98b', '#f0586b', '#b78cff', '#4fd1d9', '#ff8f5a', '#a3d977'];
+
+  if (widgetMode) {
+    document.documentElement.classList.add('widget');
+    $('#app').innerHTML = `<div class="wdrag"><span>${esc(NAME)}</span><button class="btn sm" id="wClose" aria-label="${T('Zamknij widżet')}">✕</button></div><div id="wBody" aria-live="off"></div>`;
+    $('#wClose').onclick = () => window.paker.monWidget('close');
+  } else {
+    $('#app').innerHTML = `
+  <header>
+    <img class="logo" src="icon.png" alt="">
+    <div><h1>${esc(NAME)}</h1><small>${T(I.TAGLINE_KEY)}</small></div>
+    <div class="sp"></div>
+    <select id="lang" style="width:auto" aria-label="${T('Język')}">${Object.keys(I.NAMES).map((c) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${I.NAMES[c]}</option>`).join('')}</select>
+  </header>
+  <div id="alertBar" class="alertbar" role="alert" hidden></div>
+  <nav class="tabsbar" role="tablist">
+    <button class="mtab on" id="tabSens" role="tab" aria-selected="true">${T('Czujniki')}</button>
+    <button class="mtab" id="tabChart" role="tab" aria-selected="false">${T('Wykres')}</button>
+    <button class="mtab" id="tabAlert" role="tab" aria-selected="false">${T('Alarmy')}</button>
+    <button class="mtab" id="tabHist" role="tab" aria-selected="false">${T('Historia')}</button>
+    <button class="mtab" id="tabSet" role="tab" aria-selected="false">${T('Ustawienia')}</button>
+  </nav>
+
+  <div class="page one" id="pgSens">
+    <div id="tiles" class="tiles"></div>
+    <section class="card"><div class="pad">
+      <div class="row">
+        <input type="text" id="sFilter" placeholder="${T('Szukaj czujnika…')}" aria-label="${T('Szukaj czujnika…')}" style="flex:1;min-width:140px">
+        <select id="sType" style="width:auto" aria-label="${T('Wszystkie typy')}">
+          <option value="">${T('Wszystkie typy')}</option><option value="temp">${T('Temperatury')}</option><option value="load">${T('Obciążenie')}</option>
+          <option value="fan">${T('Wentylatory')}</option><option value="clock">${T('Zegary')}</option><option value="power">${T('Moc i napięcie')}</option></select>
+      </div>
+      <div id="sList"></div>
+      <div class="note" id="sEmpty" hidden>${T('Brak czujników do pokazania. Ta platforma nie udostępnia odczytów – użyj programu na komputer lub Androida.')}</div>
+      <div class="note" id="sHint" style="padding-top:8px"></div>
+    </div></section>
+  </div>
+
+  <div class="page one" id="pgChart" hidden>
+    <section class="card"><div class="pad">
+      <div class="row"><label class="lbl" for="cWin">${T('Zakres czasu')}</label>
+        <select id="cWin" style="width:auto"><option value="60">${T('1 min')}</option><option value="300">${T('5 min')}</option><option value="900">${T('15 min')}</option><option value="3600">${T('1 godz.')}</option></select></div>
+      <canvas id="cv" height="300" role="img" aria-label="${T('Wykres')}"></canvas>
+      <div id="cLegend" class="legend"></div>
+      <div class="note" id="cNote"></div>
+    </div></section>
+  </div>
+
+  <div class="page one" id="pgAlert" hidden>
+    <section class="card"><h2>${T('Nowy alarm')}</h2><div class="pad">
+      <div class="two"><div class="fld"><label for="aTarget">${T('Czujnik')}</label><select id="aTarget"></select></div>
+        <div class="fld"><label for="aOp">${T('Gdy wartość')}</label><select id="aOp"><option value="gt">${T('jest większa lub równa')}</option><option value="lt">${T('jest mniejsza lub równa')}</option></select></div></div>
+      <div class="two"><div class="fld"><label for="aVal">${T('Próg')} <span id="aUnit"></span></label><input type="number" id="aVal" value="85" step="any"></div>
+        <div class="fld"><label for="aSecs">${T('Przez (s)')}</label><input type="number" id="aSecs" value="5" min="0" max="3600"></div></div>
+      <div class="row"><button class="btn pri" id="aAdd">${T('Dodaj alarm')}</button></div>
+    </div></section>
+    <section class="card"><h2>${T('Alarmy')}</h2><div class="pad"><div id="aList"></div>
+      <div class="row" style="padding-top:8px"><label class="chk"><input type="checkbox" id="aSound"> ${T('Dźwięk')}</label>
+        <label class="chk"><input type="checkbox" id="aSys"> ${T('Powiadomienia systemowe')}</label></div></div></section>
+    <section class="card"><h2>${T('Ostatnie alarmy')} <span class="sp"></span><button class="btn sm" id="aClear">${T('Wyczyść')}</button></h2><div class="pad"><div id="aLog"></div></div></section>
+  </div>
+
+  <div class="page one" id="pgHist" hidden>
+    <section class="card"><h2>${T('Historia i eksport')}</h2><div class="pad">
+      <div class="note" style="padding:0 0 8px">${T('Odczyty są zbierane w pamięci programu (do 3600 próbek) i znikają po jego zamknięciu.')}</div>
+      <div class="two"><div class="fld"><label for="hScope">${T('Czujniki do eksportu')}</label><select id="hScope"><option value="chart">${T('Wybrane do wykresu')}</option><option value="all">${T('Wszystkie')}</option></select></div>
+        <div class="fld"><label for="hWin">${T('Zakres czasu')}</label><select id="hWin"><option value="300">${T('5 min')}</option><option value="900">${T('15 min')}</option><option value="3600">${T('1 godz.')}</option></select></div></div>
+      <div class="fld"><label for="hStep">${T('Co ile')}</label><select id="hStep"><option value="0">${T('Każda próbka')}</option><option value="5000">5 s</option><option value="30000">30 s</option><option value="60000">${T('1 min')}</option></select></div>
+      <div class="row"><button class="btn pri" id="hCsv">${T('Eksport CSV')}</button><button class="btn danger" id="hClear">${T('Wyczyść historię')}</button></div>
+      <div class="note" id="hSum" style="padding-top:8px"></div>
+    </div></section>
+  </div>
+
+  <div class="page one" id="pgSet" hidden>
+    <section class="card"><h2>${T('Ustawienia')}</h2><div class="pad">
+      <div class="two"><div class="fld"><label for="uUnit">${T('Jednostka temperatury')}</label><select id="uUnit"><option value="c">°C</option><option value="f">°F</option></select></div>
+        <div class="fld"><label for="uInt">${T('Odświeżanie')}</label><select id="uInt"><option value="1000">1 s</option><option value="2000">2 s</option><option value="5000">5 s</option></select></div></div>
+      <div id="uDesk" hidden>
+        <label class="chk"><input type="checkbox" id="uElev"> ${T('Odczytuj czujniki jako administrator (więcej czujników, zmiana po ponownym uruchomieniu)')}</label>
+        <div class="row" style="padding-top:8px"><button class="btn" id="uWidget">${T('Pokaż widżet')}</button></div>
+        <div class="note">${T('Widżet pokazuje czujniki zaznaczone przy „Do widżetu”.')}</div>
+      </div>
+      <div class="note" id="uSrc" style="padding-top:8px"></div>
+      <div class="note warnbox" id="uWarn" hidden></div>
+    </div></section>
+  </div>
+  <div class="foot">${T('Program nie wysyła niczego do internetu – odczyty zostają na urządzeniu.')} <a href="https://jkusa87-art.github.io/" target="_blank" rel="noopener">${T('Program z rodziny Paker')}</a></div>`;
+  }
+
+  let toastTimer = 0;
+  function toast(msg) {
+    let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+  }
+
+  /* ====================== zakładki ====================== */
+  const TABS = { Sens: 'pgSens', Chart: 'pgChart', Alert: 'pgAlert', Hist: 'pgHist', Set: 'pgSet' };
+  let tab = 'Sens';
+  function showTab(k) {
+    tab = k;
+    for (const [n, pg] of Object.entries(TABS)) { $('#tab' + n).classList.toggle('on', n === k); $('#tab' + n).setAttribute('aria-selected', n === k); $('#' + pg).hidden = n !== k; }
+    if (k === 'Alert') { tsig = ''; renderAlerts(); }
+    renderAll();
+  }
+
+  /* ====================== czujniki ====================== */
+  const open = new Set(store.get('open', null) || []);
+  let openInit = store.get('open', null) !== null;
+  let sig = '', rows = new Map();
+  const typeOk = (s, g) => !g || GROUPS[g].indexOf(s.type) >= 0;
+  function sensorList() {
+    const q = ($('#sFilter').value || '').trim().toLowerCase(), g = $('#sType').value;
+    return cur.filter((s) => typeOk(s, g) && (!q || (tn(s.name) + ' ' + T(s.hw)).toLowerCase().indexOf(q) >= 0));
+  }
+  function renderTiles() {
+    const t = M.pickTiles(cur);
+    $('#tiles').innerHTML = t.map((x) => `<div class="tile"><span class="gl">${esc(T(x.key))}</span><b class="v" data-tid="${esc(x.sensor.id)}">${esc(fv(x.sensor))}</b><span class="u">${esc(T(x.sensor.hw))}</span></div>`).join('');
+  }
+  function renderSensors() {
+    const list = sensorList();
+    $('#sEmpty').hidden = cur.length > 0;
+    const sg = list.map((s) => s.id).join('|') + '#' + cfg.pins.join(',') + '#' + cfg.chart.join(',') + '#' + (cfg.f ? 1 : 0);
+    if (sg !== sig) {
+      sig = sg; rows = new Map();
+      const groups = new Map();
+      for (const s of list) { if (!groups.has(s.hw)) groups.set(s.hw, []); groups.get(s.hw).push(s); }
+      if (!openInit && groups.size) { Array.from(groups.keys()).slice(0, 2).forEach((g) => open.add(g)); openInit = true; store.set('open', Array.from(open)); }
+      const q = ($('#sFilter').value || '').trim() || $('#sType').value;
+      $('#sList').innerHTML = Array.from(groups.entries()).map(([hw, ss]) => `<details class="grp" data-hw="${esc(hw)}"${open.has(hw) || q ? ' open' : ''}><summary><b>${esc(T(hw))}</b> <small>${ss.length}</small></summary>
+        <table class="stab"><thead><tr><th></th><th></th><th></th><th></th><th class="r">${T('min')}</th><th class="r">${T('maks.')}</th></tr></thead><tbody>${ss.map((s) => `<tr data-id="${esc(s.id)}">
+          <td><input type="checkbox" class="pc" data-act="chart" ${cfg.chart.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Na wykres')}: ${esc(tn(s.name))}" title="${T('Na wykres')}"></td>
+          ${desktop ? `<td><input type="checkbox" class="pc" data-act="pin" ${cfg.pins.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Do widżetu')}: ${esc(tn(s.name))}" title="${T('Do widżetu')}"></td>` : '<td></td>'}
+          <td class="nm">${esc(tn(s.name))}</td><td class="r mn"></td><td class="r mx"></td></tr>`).join('')}</tbody></table></details>`).join('');
+      $$('#sList details').forEach((d) => { d.ontoggle = () => { if (d.open) open.add(d.dataset.hw); else open.delete(d.dataset.hw); store.set('open', Array.from(open)); }; });
+      $$('#sList tbody tr').forEach((tr) => { rows.set(tr.dataset.id, tr); });
+      $$('#sList .pc').forEach((cb) => { cb.onchange = () => { const id = cb.closest('tr').dataset.id, arr = cb.dataset.act === 'pin' ? cfg.pins : cfg.chart; const i = arr.indexOf(id); if (cb.checked && i < 0) arr.push(id); if (!cb.checked && i >= 0) arr.splice(i, 1); if (cfg.chart.length > 8) cfg.chart.length = 8; saveCfg(); }; });
+    }
+    for (const s of list) {
+      const tr = rows.get(s.id); if (!tr) continue;
+      let v = tr.querySelector('.v');
+      if (!v) { v = document.createElement('td'); v.className = 'r v'; tr.insertBefore(v, tr.querySelector('.mn')); }
+      v.textContent = fv(s);
+      const st = hist.stats(s.id);
+      if (st) { tr.querySelector('.mn').textContent = M.fmtValue(s.type, st.min, { f: cfg.f }); tr.querySelector('.mx').textContent = M.fmtValue(s.type, st.max, { f: cfg.f }); }
+    }
+    renderTiles();
+  }
+  ['#sFilter', '#sType'].forEach((s) => { const el = $(s); if (el) el.oninput = el.onchange = () => { sig = ''; renderSensors(); }; });
+
+  /* ====================== wykres ====================== */
+  const cvs = widgetMode ? null : $('#cv');
+  function drawChart() {
+    const ctx = cvs.getContext('2d'), dpr = window.devicePixelRatio || 1, W = cvs.clientWidth || 600, H = 300;
+    cvs.width = W * dpr; cvs.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement), line = css.getPropertyValue('--line').trim() || '#2a3550', mut = css.getPropertyValue('--mut').trim() || '#8b97b3';
+    const ids = cfg.chart.filter((id) => hist.data.has(id)), win = cfg.win * 1000, now = Date.now(), t0 = now - win;
+    const L = 46, R = 10, Tp = 10, B = 22, pw = W - L - R, ph = H - Tp - B;
+    ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = mut; ctx.strokeStyle = line; ctx.lineWidth = 1;
+    const metas = ids.map((id) => hist.meta.get(id)), same = metas.every((m) => m.type === metas[0].type);
+    const sers = ids.map((id) => hist.series(id, t0));
+    let lo = Infinity, hi = -Infinity;
+    const val = (m, v) => M.plain(m.type, v, cfg.f);
+    sers.forEach((s, k) => s.v.forEach((v) => { if (isFinite(v)) { const x = val(metas[k], v); if (x < lo) lo = x; if (x > hi) hi = x; } }));
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (same && (metas[0].type === 'load' || metas[0].type === 'level' || metas[0].type === 'control')) { lo = 0; hi = 100; }
+    else { const pad = Math.max((hi - lo) * 0.1, 1); lo -= pad; hi += pad; if (lo < 0 && sers.every((s, k) => s.v.every((v) => !isFinite(v) || v >= 0))) lo = 0; }
+    for (let i = 0; i <= 4; i++) {
+      const y = Tp + ph * i / 4; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+      if (same) ctx.fillText((hi - (hi - lo) * i / 4).toFixed(Math.abs(hi - lo) < 10 ? 1 : 0), 4, y + 4);
+    }
+    const ticks = cfg.win >= 3600 ? [0, 15, 30, 45, 60] : cfg.win >= 900 ? [0, 5, 10, 15] : cfg.win >= 300 ? [0, 1, 2, 3, 4, 5] : [0, 15, 30, 45, 60];
+    ticks.forEach((m) => { const sec = cfg.win >= 300 ? m * 60 : m, x = L + pw - pw * sec / cfg.win; if (sec > cfg.win) return; ctx.fillText(m === 0 ? '0' : '-' + m + (cfg.win >= 300 ? ' min' : ' s'), Math.max(L, x - 14), H - 6); });
+    sers.forEach((s, k) => {
+      ctx.strokeStyle = PAL[k % PAL.length]; ctx.lineWidth = 2; ctx.beginPath(); let pen = false;
+      let a = lo, b = hi;
+      if (!same) { let mn = Infinity, mx = -Infinity; s.v.forEach((v) => { if (isFinite(v)) { const x = val(metas[k], v); if (x < mn) mn = x; if (x > mx) mx = x; } }); const p = Math.max((mx - mn) * 0.1, 1); a = mn - p; b = mx + p; }
+      s.t.forEach((t, i) => {
+        const v = s.v[i]; if (!isFinite(v)) { pen = false; return; }
+        const x = L + pw * (t - t0) / win, y = Tp + ph * (1 - (val(metas[k], v) - a) / (b - a || 1));
+        if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    $('#cLegend').innerHTML = ids.map((id, k) => { const m = hist.meta.get(id), s = cur.find((x) => x.id === id);
+      return `<span class="lg"><i style="background:${PAL[k % PAL.length]}"></i>${esc(T(m.hw))} · ${esc(tn(m.name))}: <b>${s ? esc(fv(s)) : '–'}</b> <button class="btn sm" data-rm="${esc(id)}" aria-label="${T('Usuń')}">✕</button></span>`; }).join('');
+    $$('#cLegend [data-rm]').forEach((b) => { b.onclick = () => { cfg.chart = cfg.chart.filter((x) => x !== b.dataset.rm); saveCfg(); sig = ''; drawChart(); }; });
+    $('#cNote').textContent = !ids.length ? T('Zaznacz czujniki na liście, aby zobaczyć je na wykresie.') : same ? '' : T('Różne jednostki – każdy przebieg ma własną skalę.');
+  }
+  if ($('#cWin')) { $('#cWin').value = String(cfg.win); $('#cWin').onchange = () => { cfg.win = +$('#cWin').value; saveCfg(); drawChart(); }; }
+
+  /* ====================== alarmy ====================== */
+  const ruleUnit = (r) => { const t = r.target === 'temp' ? 'temp' : (hist.meta.get(String(r.target).slice(3)) || {}).type; return t ? ' ' + M.unit(t) : ''; };
+  const ruleText = (r) => { const target = r.target === 'temp' ? T('Dowolna temperatura') : (() => { const m = hist.meta.get(r.target.slice(3)); return m ? T(m.hw) + ' · ' + tn(m.name) : r.target.slice(3); })();
+    return T(r.op === 'lt' ? '{t} ≤ {v}, przez {s} s' : '{t} ≥ {v}, przez {s} s', { t: target, v: r.value + ruleUnit(r), s: r.secs }); };
+  let tsig = '';
+  const unitHint = () => { const v = $('#aTarget').value, t = v === 'temp' ? 'temp' : (cur.find((x) => 'id:' + x.id === v) || {}).type; $('#aUnit').textContent = t && M.unit(t) ? '(' + M.unit(t) + ')' : ''; };
+  function fillTargets() {
+    const sel = $('#aTarget'); if (!sel) return;
+    const g = cur.map((x) => x.id).join('|'); if (g === tsig) return; tsig = g;
+    const old = sel.value;
+    sel.innerHTML = `<option value="temp">${T('Dowolna temperatura')}</option>` + cur.map((x) => `<option value="id:${esc(x.id)}">${esc(T(x.hw))} · ${esc(tn(x.name))}</option>`).join('');
+    if (old) sel.value = old;
+    unitHint();
+  }
+  function renderAlerts() {
+    $('#aList').innerHTML = cfg.rules.length ? cfg.rules.map((r, i) => `<div class="rule"><label class="chk"><input type="checkbox" data-i="${i}" ${r.on ? 'checked' : ''}> ${esc(ruleText(r))}</label><button class="btn sm danger" data-del="${i}" aria-label="${T('Usuń')}">${T('Usuń')}</button></div>`).join('') : `<div class="empty">${T('Brak alarmów.')}</div>`;
+    $$('#aList input[data-i]').forEach((cb) => { cb.onchange = () => { cfg.rules[+cb.dataset.i].on = cb.checked; saveCfg(); }; });
+    $$('#aList [data-del]').forEach((b) => { b.onclick = () => { cfg.rules.splice(+b.dataset.del, 1); saveCfg(); renderAlerts(); }; });
+    $('#aLog').innerHTML = alog.length ? alog.slice().reverse().map((e) => `<div class="logrow ${e.kind}"><small>${esc(new Date(e.t).toLocaleTimeString(LANG === 'zh' ? 'zh-CN' : LANG))}</small> ${esc(e.text)}</div>`).join('') : `<div class="empty">${T('Brak alarmów w tej sesji.')}</div>`;
+  }
+  function beep() {
+    try { const A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 0.25); setTimeout(() => A.close(), 600); } catch (e) { /* bez dźwięku */ }
+  }
+  function notifySys(text) {
+    if (!cfg.sys) return;
+    if (desktop && window.paker.monNotify) window.paker.monNotify(NAME, text);
+    else if (android && window.PakerAndroid.monNotify) window.PakerAndroid.monNotify(text);
+    else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { try { new Notification(NAME, { body: text }); } catch (e) { /* brak */ } }
+  }
+  function onEvents(evs) {
+    for (const ev of evs) {
+      const nm = T(ev.sensor.hw) + ' · ' + tn(ev.sensor.name), v = M.fmtValue(ev.sensor.type, ev.value, { f: cfg.f });
+      const text = ev.kind === 'on' ? T('Alarm: {s} – {v}', { s: nm, v }) : T('Wartość wróciła do normy: {s} – {v}', { s: nm, v });
+      alog.push({ t: ev.t, kind: ev.kind, text }); if (alog.length > 40) alog.shift();
+      const bar = $('#alertBar');
+      if (ev.kind === 'on') { bar.textContent = text; bar.hidden = false; if (cfg.sound) beep(); notifySys(text); } else if (bar.textContent && !Object.keys(astate.active).length) bar.hidden = true;
+    }
+    if (evs.length) { store.set('alog', alog); if (tab === 'Alert') renderAlerts(); }
+  }
+  if (!widgetMode) {
+    $('#alertBar').onclick = () => { $('#alertBar').hidden = true; };
+    $('#alertBar').title = T('Zamknij');
+    $('#aAdd').onclick = () => {
+      const val = parseFloat($('#aVal').value), secs = Math.max(0, Math.min(3600, parseInt($('#aSecs').value, 10) || 0));
+      if (!isFinite(val)) return;
+      cfg.rules.push({ id: 'r' + Date.now().toString(36), name: '', target: $('#aTarget').value, op: $('#aOp').value, value: val, secs, on: true });
+      saveCfg(); renderAlerts();
+    };
+    $('#aTarget').onchange = unitHint;
+    $('#aClear').onclick = () => { alog = []; store.set('alog', alog); renderAlerts(); };
+    $('#aSound').checked = !!cfg.sound; $('#aSys').checked = !!cfg.sys;
+    $('#aSound').onchange = () => { cfg.sound = $('#aSound').checked; saveCfg(); if (cfg.sound) beep(); };
+    $('#aSys').onchange = () => { cfg.sys = $('#aSys').checked; saveCfg(); if (cfg.sys && !desktop && !android && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission(); };
+  }
+
+  /* ====================== historia, eksport ====================== */
+  const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  function renderHist() {
+    $('#hSum').textContent = T('Zebrane próbki: {n}, czujników: {c}', { n: hist.n, c: hist.data.size });
+  }
+  if (!widgetMode) {
+    $('#hWin').value = '3600'; $('#hStep').value = String(cfg.step); $('#hScope').value = cfg.scope;
+    $('#hScope').onchange = $('#hStep').onchange = () => { cfg.scope = $('#hScope').value; cfg.step = +$('#hStep').value; saveCfg(); };
+    $('#hClear').onclick = () => { if (confirm(T('Wyczyścić historię odczytów?'))) { hist.clear(); sig = ''; renderAll(); } };
+    $('#hCsv').onclick = async () => {
+      const ids = $('#hScope').value === 'all' ? Array.from(hist.data.keys()) : cfg.chart.filter((id) => hist.data.has(id));
+      if (!ids.length || !hist.n) { toast(T('Brak danych do eksportu.')); return; }
+      const text = M.csv(hist, ids, Date.now() - (+$('#hWin').value) * 1000, +$('#hStep').value, cfg.f);
+      const bytes = new TextEncoder().encode('\ufeff' + text), name = 'monitor-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', mime = 'text/csv';
+      let ok = true;
+      if (desktop) ok = !!(await window.paker.saveAs(name, b64(bytes)));
+      else if (android) ok = window.PakerAndroid.saveFile(b64(bytes), name, mime);
+      else { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: mime })); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
+      if (ok) toast(T('Zapisano'));
+    };
+  }
+
+  /* ====================== ustawienia ====================== */
+  const MODE = { helper: 'LibreHardwareMonitor', linux: 'Linux (/sys, /proc)', basic: null };
+  function renderSettings() {
+    const warn = [];
+    let src;
+    if (android) src = 'Android';
+    else if (info.mode === 'helper') src = 'LibreHardwareMonitor' + (info.admin ? '' : ' – ' + T('tryb ograniczony'));
+    else if (info.mode === 'linux') src = MODE.linux;
+    else if (desktop) src = T('tryb podstawowy (procesor i pamięć)');
+    else src = T('przeglądarka');
+    $('#uSrc').textContent = T('Źródło odczytów: {m}', { m: src });
+    if (desktop && info.status === 'starting') warn.push(T('Uruchamianie odczytu czujników…'));
+    if (desktop && info.status === 'denied') warn.push(T('Odmówiono uprawnień administratora – działa tryb ograniczony (mniej czujników).'));
+    if (desktop && info.status === 'nohelper') warn.push(T('Nie znaleziono pomocnika czujników – działa tryb podstawowy.'));
+    if (desktop && info.status === 'timeout') warn.push(T('Pomocnik czujników nie odpowiedział – działa tryb podstawowy.'));
+    if (desktop && info.mode === 'helper' && !info.driver) warn.push(T('Brak temperatur procesora: LibreHardwareMonitor potrzebuje sterownika PawnIO (pawnio.eu, albo polecenie winget install PawnIO). Zainstaluj go samodzielnie i uruchom program ponownie.'));
+    if (android) warn.push(T('Android udostępnia aplikacjom tylko część czujników: baterię, pamięć, miejsce na dysku i – jeśli system pozwala – strefy termiczne.'));
+    if (desktop && info.mode === 'linux' && !cur.some((s) => s.type === 'temp')) warn.push(T('Brak temperatur: sprawdź, czy załadowane są moduły jądra czujników (np. coretemp, k10temp).'));
+    $('#uWarn').hidden = !warn.length; $('#uWarn').innerHTML = warn.map(esc).join('<br>');
+  }
+  if (!widgetMode) {
+    $('#uUnit').value = cfg.f ? 'f' : 'c'; $('#uInt').value = String(cfg.interval);
+    $('#uUnit').onchange = () => { cfg.f = $('#uUnit').value === 'f'; saveCfg(); sig = ''; renderAll(); };
+    $('#uInt').onchange = () => { cfg.interval = +$('#uInt').value; saveCfg(); };
+    if (desktop) {
+      $('#uDesk').hidden = false; $('#uElev').checked = !!cfg.elevate;
+      $('#uElev').onchange = () => { cfg.elevate = $('#uElev').checked; saveCfg(); };
+      const wb = $('#uWidget');
+      const wl = async () => { const o = await window.paker.monWidget('state'); wb.textContent = T(o ? 'Ukryj widżet' : 'Pokaż widżet'); wb.dataset.open = o ? '1' : ''; };
+      wb.onclick = async () => { await window.paker.monWidget(wb.dataset.open ? 'close' : 'open'); setTimeout(wl, 300); };
+      wl();
+    }
+    $('#lang').onchange = () => { store.set('lang', $('#lang').value); location.reload(); };
+  }
+
+  /* ====================== widżet ====================== */
+  function renderWidget() {
+    const pins = store.get('cfg', {}).pins || [];
+    let list = pins.map((id) => cur.find((s) => s.id === id)).filter(Boolean);
+    if (!list.length) list = M.pickTiles(cur).map((x) => Object.assign({}, x.sensor, { name: x.key }));
+    const f = !!(store.get('cfg', {}).f);
+    $('#wBody').innerHTML = list.map((s) => `<div class="wrow"><span class="wn">${esc(tn(s.name))}</span><b>${esc(M.fmtValue(s.type, s.value, { f }))}</b></div>`).join('') || `<div class="empty">–</div>`;
+  }
+
+  /* ====================== pętla odczytu ====================== */
+  function renderAll() {
+    if (widgetMode) { renderWidget(); return; }
+    if (tab === 'Sens') renderSensors();
+    else if (tab === 'Chart') drawChart();
+    else if (tab === 'Alert') fillTargets();
+    else if (tab === 'Hist') renderHist();
+    else if (tab === 'Set') renderSettings();
+  }
+  async function readOnce() {
+    let snap = null;
+    if (desktop) snap = await window.paker.monRead();
+    else if (android) { try { snap = { mode: 'android', status: 'running', sensors: M.normalizeRows(JSON.parse(window.PakerAndroid.monRead())) }; } catch (e) { snap = { mode: 'android', status: 'error', sensors: [] }; } }
+    else if (navigator.getBattery) { try { const b = await navigator.getBattery(); snap = { mode: 'web', status: 'running', sensors: [{ id: 'web/bat', hw: 'Bateria', hwType: 'battery', type: 'level', name: 'Poziom naładowania', value: b.level * 100 }] }; } catch (e) { /* brak */ } }
+    if (!snap) snap = { mode: 'web', status: 'running', sensors: [] };
+    info = snap; cur = snap.sensors || [];
+  }
+  let timer = 0, running = false;
+  async function tick() {
+    if (!running) return;
+    try {
+      await readOnce();
+      if (!widgetMode) {
+        const now = Date.now();
+        hist.push(now, cur);
+        onEvents(M.evalRules(cfg.rules, cur, astate, now));
+        if (!cfg.chart.length && cur.length && !cfg.seeded) { cfg.chart = M.pickTiles(cur).slice(0, 3).map((x) => x.sensor.id); cfg.seeded = true; saveCfg(); sig = ''; }
+      }
+      if (!document.hidden || widgetMode) renderAll();
+    } catch (e) { /* kolejny odczyt za chwilę */ }
+    timer = setTimeout(tick, widgetMode ? 1000 : cfg.interval);
+  }
+  function startLoop() { if (running) return; running = true; tick(); }
+  function stopLoop() { running = false; clearTimeout(timer); }
+  window.pakerPause = () => { if (android) stopLoop(); };
+  document.addEventListener('visibilitychange', () => { if (android) { if (document.hidden) stopLoop(); else startLoop(); } else if (!document.hidden) renderAll(); });
+  window.addEventListener('storage', () => { if (widgetMode) renderWidget(); });
+  window.addEventListener('resize', () => { if (tab === 'Chart') drawChart(); });
+
+  if (!widgetMode) for (const k of Object.keys(TABS)) $('#tab' + k).onclick = () => showTab(k);
+  (async () => {
+    if (desktop && !widgetMode) { try { info = await window.paker.monStart({ elevate: !!cfg.elevate }); } catch (e) { /* tryb podstawowy */ } }
+    startLoop();
+  })();
+})();
