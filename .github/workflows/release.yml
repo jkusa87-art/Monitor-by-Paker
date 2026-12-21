@@ -351,9 +351,10 @@ jobs:
 
           target=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq .target_commitish)
           [[ "$target" == "$GITHUB_SHA" ]]
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f draft=false -f make_latest=true >/dev/null
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -f make_latest=true >/dev/null
           tag_sha=$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)
           if [[ -z "$tag_sha" ]]; then tag_sha=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
           [[ "$tag_sha" == "$GITHUB_SHA" ]]
+          [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == false ]]
           created=false
           trap - EXIT
