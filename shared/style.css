@@ -170,3 +170,8 @@ html.widget #app{padding:0}
 .tabsbar{overflow-x:auto;scrollbar-width:thin}
 .mtab{white-space:nowrap}
 @media(max-width:560px){.stab .mn,.stab .mx,.stab thead th:nth-child(n+5){display:none}.mtab{padding:8px 12px}.tile .v{font-size:24px}}
+
+/* PakerSoft: kontrast i czytelność sterowania */
+:root[data-theme="light"] { --acc:#1556a5; --mut:#475569; }
+:root[data-theme="light"] .btn.pri, :root[data-theme="light"] .vtab.on,
+:root[data-theme="light"] .seg button.on, :root[data-theme="light"] .chip.on { color:#fff; }

@@ -16,7 +16,7 @@ for (const s of [
   'Test Android install, update and launch',
   'adb install previous/Monitor-Android.apk',
   'adb install -r Monitor-Android.apk',
-  'versionCode=102',
+  'versionCode=103',
   'Test Windows upgrade and uninstall lifecycle'
 ]) assert.ok(y.includes(s), 'missing release guard: ' + s);
 assert.ok(!y.includes('gh release edit "$tag" --draft=false'), 'release must be verified by id before publication');
