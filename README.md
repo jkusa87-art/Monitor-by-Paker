@@ -1,5 +1,7 @@
 # Monitor by Paker / Monitor by Paker — pokaże, co dzieje się w Twoim sprzęcie
 
+[English](README.en.md)
+
 Monitor sprzętu z rodziny Paker: temperatury, obciążenie, zegary, wentylatory, napięcia i bateria na jednym ekranie.
 
 | Funkcja | Windows | Linux | Android |
@@ -23,7 +25,7 @@ Monitor sprzętu z rodziny Paker: temperatury, obciążenie, zegary, wentylatory
 Reguły „gdy temperatura ≥ próg przez N sekund”. Ostrzeżenie w programie, opcjonalnie dźwięk i powiadomienie systemowe. Alarm wygasa dopiero po spadku o 2 stopnie poniżej progu (histereza).
 
 ## Prywatność
-Program nie łączy się z internetem. Historia odczytów (do 3600 próbek) jest tylko w pamięci i znika po zamknięciu.
+Odczyty nie są nigdzie wysyłane. Z internetu program pobiera tylko listę innych programów Paker na dolny pasek (pakersoft.com; na Androidzie lista jest wbudowana). Historia odczytów (do 3600 próbek) jest tylko w pamięci i znika po zamknięciu.
 
 ## Uruchomienie
 - Komputer: `cd desktop && npm install && npm run sync && npm start` (w Windows pomocnika zbuduj: `dotnet publish desktop/helper-src -c Release -o desktop/helper-bin`)
