@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld('paker', {
   write: (token, data) => ipcRenderer.invoke('write', token, data),
   monStart: (o) => ipcRenderer.invoke('monStart', o),
   monRead: () => ipcRenderer.invoke('monRead'),
+  monHw: () => ipcRenderer.invoke('monHw'),
+  monDriver: () => ipcRenderer.invoke('monDriver'),
+  monRestart: () => ipcRenderer.invoke('monRestart'),
   monNotify: (title, body) => ipcRenderer.invoke('monNotify', title, body),
   monWidget: (act) => ipcRenderer.invoke('monWidget', act),
 });

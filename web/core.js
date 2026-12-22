@@ -6,7 +6,7 @@
   'use strict';
 
   const UNITS = { temp: '°C', load: '%', control: '%', level: '%', humidity: '%', clock: 'MHz', frequency: 'Hz', fan: 'RPM', voltage: 'V', current: 'A', power: 'W',
-    data: 'GB', smalldata: 'MB', throughput: 'B/s', flow: 'L/h', timespan: 's', energy: 'mWh', noise: 'dBA', factor: '', conductivity: 'µS/cm' };
+    data: 'GB', smalldata: 'MB', throughput: 'B/s', flow: 'L/h', timespan: 's', energy: 'mWh', noise: 'dBA', timing: 'ns',  factor: '', conductivity: 'µS/cm' };
   const TYPES = Object.keys(UNITS);
   const HW = ['cpu', 'gpu', 'memory', 'storage', 'battery', 'board', 'network', 'other'];
   const MAX_SENSORS = 600;
@@ -45,6 +45,8 @@
       case 'smalldata': return v >= 1024 ? (v / 1024).toFixed(2) + ' GB' : v.toFixed(0) + ' MB';
       case 'throughput': return v >= 1e6 ? (v / 1e6).toFixed(2) + ' MB/s' : v >= 1e3 ? (v / 1e3).toFixed(1) + ' KB/s' : v.toFixed(0) + ' B/s';
       case 'timespan': return v >= 3600 ? (v / 3600).toFixed(1) + ' h' : v >= 60 ? (v / 60).toFixed(1) + ' min' : v.toFixed(0) + ' s';
+      case 'energy': return v.toFixed(0) + ' mWh';
+      case 'factor': return Number.isInteger(v) ? String(v) : v.toFixed(2);
       default: return v.toFixed(2) + (UNITS[type] ? ' ' + UNITS[type] : '');
     }
   }
@@ -166,6 +168,16 @@
     { id: 'r-temp90', name: 'Temperatura', target: 'temp', op: 'gt', value: 90, secs: 5, on: true },
   ];
 
+  /* ---------- nazwy z biblioteki czujników (angielskie) na klucze tłumaczeń ---------- */
+  const NAMES = { 'CPU Total': 'Procesor – razem', 'CPU Core Max': 'Najbardziej obciążony rdzeń', 'CPU Package': 'Cały procesor', 'CPU Cores': 'Rdzenie', 'CPU Graphics': 'Grafika w procesorze', 'CPU Memory': 'Pamięć', 'CPU Platform': 'Cała platforma', 'Core Max': 'Najcieplejszy rdzeń', 'Core Average': 'Średnia rdzeni', 'Bus Speed': 'Szyna',
+    'Memory': 'Pamięć', 'Virtual Memory': 'Pamięć wirtualna', 'Memory Used': 'Używana', 'Memory Available': 'Dostępna', 'Virtual Memory Used': 'Używana', 'Virtual Memory Available': 'Dostępna',
+    'Used Space': 'Zajęte miejsce', 'Free Space': 'Wolne miejsce', 'Total Space': 'Pojemność', 'Read Activity': 'Odczyt', 'Write Activity': 'Zapis', 'Total Activity': 'Aktywność', 'Read Rate': 'Odczyt', 'Write Rate': 'Zapis', 'Data Read': 'Odczytano łącznie', 'Data Written': 'Zapisano łącznie', 'Life': 'Pozostała trwałość', 'Remaining Life': 'Pozostała trwałość', 'Percentage Used': 'Zużycie', 'Available Spare': 'Zapas komórek', 'Available Spare Threshold': 'Próg zapasu komórek', 'Power On Hours': 'Czas pracy', 'Power On Count': 'Liczba włączeń', 'Power Cycle Count': 'Liczba włączeń', 'Composite Temperature': 'Temperatura', 'Temperature': 'Temperatura', 'Warning Temperature': 'Próg ostrzegawczy', 'Critical Temperature': 'Próg krytyczny', 'Warning Composite': 'Próg ostrzegawczy', 'Critical Composite': 'Próg krytyczny',
+    'Charge Level': 'Naładowanie', 'Degradation Level': 'Zużycie', 'Designed Capacity': 'Pojemność fabryczna', 'Fully-Charged Capacity': 'Pojemność po naładowaniu', 'Full Charged Capacity': 'Pojemność po naładowaniu', 'Remaining Capacity': 'Pozostało', 'Voltage': 'Napięcie', 'Charge Rate': 'Moc ładowania', 'Discharge Rate': 'Moc rozładowania', 'Charge Current': 'Prąd ładowania', 'Discharge Current': 'Prąd rozładowania', 'Charge/Discharge Rate': 'Moc ładowania', 'Charge/Discharge Current': 'Prąd ładowania', 'Remaining Time (Estimated)': 'Pozostały czas (szacunek)',
+    'Upload Speed': 'Wysyłanie', 'Download Speed': 'Pobieranie', 'Data Uploaded': 'Wysłano', 'Data Downloaded': 'Pobrano', 'Network Utilization': 'Wykorzystanie łącza' };
+  const HWNAMES = { 'Total Memory': 'Pamięć', 'Virtual Memory': 'Pamięć wirtualna', 'Generic Memory': 'Pamięć' };
+  /* kolejność grup w drzewie czujników */
+  const TGROUPS = [['Temperatury', ['temp']], ['Obciążenie', ['load']], ['Poziomy', ['level', 'humidity']], ['Zegary', ['clock', 'frequency']], ['Moc', ['power']], ['Napięcie', ['voltage']], ['Prąd', ['current']], ['Wentylatory', ['fan', 'control']], ['Szybkość', ['throughput', 'flow']], ['Ilość danych', ['data', 'smalldata']], ['Energia', ['energy']], ['Inne', ['timespan', 'factor', 'noise', 'timing', 'conductivity']]];
+
   /* ---------- wybór najważniejszych odczytów (kafelki) ---------- */
   function pickTiles(sensors) {
     const by = (fn) => sensors.filter(fn);
@@ -180,16 +192,22 @@
     const mem = by((s) => s.hwType === 'memory' && s.type === 'load');
     const bat = by((s) => s.hwType === 'battery' && s.type === 'level');
     const batT = by((s) => s.hwType === 'battery' && s.type === 'temp');
+    const dskT = by((s) => s.hwType === 'storage' && s.type === 'temp' && s.value > 0 && !/warning|critical|limit/i.test(s.name));
+    const pwr = by((s) => s.hwType === 'cpu' && s.type === 'power');
+    const clk = by((s) => s.hwType === 'cpu' && s.type === 'clock' && !/bus/i.test(s.name));
     const sysT = by((s) => s.type === 'temp' && s.hwType !== 'cpu' && s.hwType !== 'gpu' && s.hwType !== 'storage' && s.hwType !== 'battery' && !isDistance(s) && s.value > 0);
     const out = [];
     const add = (key, s) => { if (s) out.push({ key, sensor: s }); };
     add('CPU', best(cpuT, [/package|tctl|tdie/i, /core.*max|average|cpu/i], maxOf));
     add('Obciążenie CPU', best(cpuL, [/razem|total/i], (l) => l[0]));
+    add('Zegar', best(clk, [/^zegar procesora$/i], maxOf));
+    add('Moc procesora', best(pwr, [/package/i], maxOf));
     add('GPU', best(gpuT, [/core|gpu|edge|junction/i], maxOf));
     add('Pamięć', mem.find((x) => /^total memory$/i.test(x.hw)) || mem.find((x) => x.hw === 'Pamięć') || mem[0]);
-    add('Bateria', bat[0]);
+    add('Bateria', best(bat, [/^charge level$/i, /naładow/i], (l) => l.find((x) => !/degrad|wear|zużyci|zdrowia/i.test(x.name)) || null));
     add('Temperatura baterii', batT[0]);
-    if (!cpuT.length && !gpuT.length) add('Temperatura', maxOf(sysT));
+    add('Dysk', maxOf(dskT));
+    if (!cpuT.length && !gpuT.length && !dskT.length) add('Temperatura', maxOf(sysT));
     return out;
   }
 
@@ -350,6 +368,6 @@
     return memSensors({ MemTotal: total, MemAvailable: free });
   }
 
-  return { UNITS, TYPES, HW, MAX_SENSORS, cToF, hwKind, unit, fmtValue, plain, normalizeRows, parseHelperLine, History, csv, matches, newAlertState, evalRules, DEFAULT_RULES,
+  return { NAMES, HWNAMES, TGROUPS, UNITS, TYPES, HW, MAX_SENSORS, cToF, hwKind, unit, fmtValue, plain, normalizeRows, parseHelperLine, History, csv, matches, newAlertState, evalRules, DEFAULT_RULES,
     pickTiles, parseProcStat, cpuLoads, parseMeminfo, memSensors, readLinux, parseNvidiaSmi, cpuFromOs, memFromOs, isDistance };
 });

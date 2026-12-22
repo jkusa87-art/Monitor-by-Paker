@@ -175,3 +175,33 @@ html.widget #app{padding:0}
 :root[data-theme="light"] { --acc:#1556a5; --mut:#475569; }
 :root[data-theme="light"] .btn.pri, :root[data-theme="light"] .vtab.on,
 :root[data-theme="light"] .seg button.on, :root[data-theme="light"] .chip.on { color:#fff; }
+
+/* drzewo czujników, opis sprzętu, test */
+.tabsbar{overflow-y:hidden;scrollbar-width:none}.tabsbar::-webkit-scrollbar{display:none}.mtab.on{top:0}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.tile{padding:9px 12px}.tile .v{font-size:23px}
+#pgSens .pad>.row{flex:none}
+#sList{margin-top:8px}
+.tree{display:grid;gap:0 18px;align-items:start}.tree.c2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tree .grp{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:0;overflow:hidden}
+.tree .grp summary{background:var(--panel2);padding:7px 12px}
+.tree .stab{margin:0;font-size:13px}.tree .stab td,.tree .stab th{padding:3px 8px}
+.tree .stab td.nm{padding-left:22px}
+.stab .c{text-align:center}.stab th.r{text-align:right}
+.stab .gh td{color:var(--acc);font-weight:600;font-size:12px;padding-top:7px!important;padding-left:12px!important}
+.tree .pc{width:14px;height:14px;display:block;margin:0 auto}
+.drv{display:flex;gap:14px;align-items:center;justify-content:space-between;border:1px solid var(--warn);border-radius:10px;padding:10px 14px;margin-top:10px;flex:none}
+.drv b,.drv span{display:block}.drv span{color:var(--mut);font-size:12px}.drv .btn{flex:none}
+.hwtop{display:flex;gap:8px;align-items:center;flex:none;margin-bottom:12px}
+.hwbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
+.spec{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.spec h3{margin:0;padding:8px 14px;font-size:14px;background:var(--panel2)}
+.spec dl{display:grid;grid-template-columns:minmax(110px,38%) 1fr;margin:0;padding:4px 14px 8px}
+.spec dt,.spec dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line);min-width:0}
+.spec dt{color:var(--mut);padding-right:10px}.spec dd{white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.spec dt:nth-last-child(2),.spec dd:last-child{border-bottom:0}
+.sub{font-size:13px;color:var(--mut);margin:14px 0 4px}
+#pgBench .note{padding-left:0}
+.ps-box #setCard{border:0;background:none}.ps-box #setCard .pad{padding:4px 0}
+@media (min-width:901px) and (min-height:560px){#pgSens:not([hidden]){display:flex;flex-direction:column}#pgSens>.card{flex:1}#pgSens .tiles{flex:none}#pgHw>.card,#pgBench>.card{overflow:auto}}
+@media(max-width:560px){.hwtop{flex-wrap:wrap}.drv{flex-direction:column;align-items:flex-start}.tree .stab .mn,.tree .stab .mx,.tree .stab thead th:nth-child(3),.tree .stab thead th:nth-child(4){display:none}.tree .stab thead th:nth-child(5){display:table-cell}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}

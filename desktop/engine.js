@@ -7,7 +7,7 @@ const crypto = require('crypto');
 module.exports = function createEngine(deps) {
   const { core, fs, os, path, net, execFile, spawn, platform, helperPath, tmpdir } = deps;
   const win = platform === 'win32';
-  const S = { mode: 'none', status: 'idle', driver: false, admin: false, t: 0, sensors: [], helper: false };
+  const S = { mode: 'none', status: 'idle', driver: false, admin: false, t: 0, sensors: [], helper: false, hw: null };
   let server = null, conn = null, child = null, timer = null, pipeName = '', sockPath = '';
   let linuxState = {}, osPrev = null, nv = { sensors: [], at: 0, off: false, busy: false };
 
@@ -61,6 +61,7 @@ module.exports = function createEngine(deps) {
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (line.startsWith('{"v":1,"i":')) { try { S.hw = Object.assign({ kind: 'windows' }, JSON.parse(line).i); } catch (e) { /* uszkodzony wiersz */ } continue; }
         const p = core.parseHelperLine(line);
         if (p) { S.sensors = p.sensors; S.driver = p.driver; S.admin = p.admin; S.mode = 'helper'; S.status = 'running'; S.t = Date.now(); }
       }
@@ -122,5 +123,14 @@ module.exports = function createEngine(deps) {
     if (timer) clearTimeout(timer);
   }
 
-  return { start, stop, read, info: snapshot, _state: S };
+  /* opis sprzętu: Windows – surowe dane pomocnika, Linux – gotowy opis z /proc i /sys, inaczej podstawy z Node */
+  function hardware() {
+    if (S.hw) return S.hw;
+    const c = os.cpus() || [], boot = os.uptime ? new Date(Date.now() - os.uptime() * 1000).toISOString() : '';
+    const base = { cpu: c[0] ? c[0].model : '', threads: c.length, release: os.release ? os.release() : '', arch: os.arch ? os.arch() : '', boot };
+    if (!win && platform === 'linux' && deps.hwlib) return (S.hw = { kind: 'ready', data: deps.hwlib.fromLinux(fsx, base) });
+    return { kind: 'basic', wait: win && (S.status === 'starting' || S.status === 'running'), cpuName: base.cpu, mhz: c[0] ? c[0].speed : 0, threads: c.length, ram: os.totalmem ? os.totalmem() : 0, os: { name: platform === 'win32' ? 'Windows' : platform, build: base.release, arch: base.arch, boot } };
+  }
+
+  return { start, stop, read, info: snapshot, hardware, _state: S };
 };

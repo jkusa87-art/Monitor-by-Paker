@@ -38,6 +38,24 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   const ph = M.parseHelperLine('{"v":1,"driver":true,"admin":false,"s":[["/x","Intel","Cpu","Temperature",\"Package\",55.5],["/y","Intel","Cpu","Bogus","x",1]]}');
   assert.ok(ph.driver && !ph.admin && ph.sensors.length === 1 && ph.sensors[0].value === 55.5 && ph.sensors[0].type === 'temp');
 
+  /* ---- opis sprzętu ---- */
+  const H = require('../shared/hw.js'), hw = H.fromWindows(require('./hw-sample.js'));
+  assert.strictEqual(hw.cpu.code, 'Raptor Lake'); assert.strictEqual(hw.cpu.brand, '13th Gen Intel Core i5-1335U'); assert.strictEqual(hw.cpu.socket, 'BGA1744'); assert.strictEqual(hw.cpu.micro, '0x4128');
+  assert.deepStrictEqual([hw.cpu.cores, hw.cpu.P, hw.cpu.E, hw.cpu.threads, hw.cpu.model, hw.cpu.step], [10, 2, 8, 12, 0xBA, 3]);
+  assert.strictEqual(hw.cpu.cache['1d'], '2 × 48 KB (12-way) + 8 × 32 KB (8-way)'); assert.strictEqual(hw.cpu.cache['2u'], '2 × 1.25 MB (10-way) + 2 × 2 MB (16-way)'); assert.strictEqual(hw.cpu.cache['3u'], '12 MB (12-way)');
+  assert.ok(/MMX, SSE, .*AVX2, AVX-VNNI, FMA3, SHA/.test(hw.cpu.ins) && hw.cpu.virt === 'VT-x');
+  assert.strictEqual(hw.board.board.model, '8BDF'); assert.strictEqual(hw.board.bios.version, 'F.10'); assert.strictEqual(hw.board.chassis, 'Notebook');
+  assert.strictEqual(hw.board.slots.length, 2); assert.strictEqual(hw.board.slots[1].type, 'LPDDR5'); assert.strictEqual(hw.board.slots[1].part, 'K3LKBKB0BM-MGCP'); assert.strictEqual(hw.board.slots[0].size, 8 * 1073741824); assert.strictEqual(hw.board.maxMem, 64 * 1073741824);
+  const secs = H.sections(hw, { clock: 1200 }), rep = H.report(secs, 'x', (t) => t);
+  assert.deepStrictEqual(secs.map((x) => x.id), ['cpu', 'board', 'mem', 'gpu', 'disk', 'os']); assert.ok(rep.includes('× 12.0') && !rep.includes('5CD0000XYZ') && !rep.includes('S6B5000000'));
+  for (const bad of ['', 'zz', '0004', 'ff'.repeat(50), '11ff0000']) H.parseSmbios(H.fromHex(bad)); /* uszkodzone tablice nie wywracają programu */
+  assert.ok(H.sections(H.fromWindows({}), {})); assert.strictEqual(H.parseCpuid([]), null);
+  assert.ok(H.fromAndroid({ cpuinfo: 'CPU part : 0xd05\nCPU part : 0xd41\n', max: [1800000, 2400000], sdk: 34 }).cpu.types.includes('Cortex-A78'));
+  /* kafelek baterii: naładowanie, nie zużycie */
+  const bt = (name, value) => ({ id: name, hw: 'B', hwType: 'battery', type: 'level', name, value });
+  assert.strictEqual(M.pickTiles([bt('Degradation Level', 11.2), bt('Charge Level', 49)]).find((x) => x.key === 'Bateria').sensor.value, 49);
+  assert.ok(!M.pickTiles([bt('Degradation Level', 11.2)]).length);
+
   /* ---- historia ---- */
   const h = new M.History(5);
   const mk = (v) => [{ id: 't', hw: 'CPU', hwType: 'cpu', type: 'temp', name: 'Pkg', value: v }, { id: 'l', hw: 'CPU', hwType: 'cpu', type: 'load', name: 'Load', value: v * 2 }];

@@ -88,7 +88,7 @@ else {
 
   /* ===================== czujniki ===================== */
   const helperPath = app.isPackaged ? path.join(process.resourcesPath, 'helper', 'PakerSensors.exe') : path.join(__dirname, 'helper-bin', 'PakerSensors.exe');
-  const engine = createEngine({ core: B, fs, os, path, net, execFile, spawn, platform: process.platform, helperPath, tmpdir: os.tmpdir() });
+  const engine = createEngine({ core: B, hwlib: require('./app/hw.js'), fs, os, path, net, execFile, spawn, platform: process.platform, helperPath, tmpdir: os.tmpdir() });
   let wwin = null;
   const monTrusted = (e) => {
     const w = [win, wwin].find((x) => x && !x.isDestroyed() && x.webContents === e.sender);
@@ -97,6 +97,20 @@ else {
   const slim = (s) => ({ mode: s.mode, status: s.status, driver: s.driver, admin: s.admin, helper: s.helper, t: s.t, sensors: s.sensors });
   ipcMain.handle('monStart', async (e, o) => { if (!monTrusted(e)) return null; return slim(await engine.start({ elevate: !!(o && o.elevate) })); });
   ipcMain.handle('monRead', (e) => (monTrusted(e) ? slim(engine.read()) : null));
+  ipcMain.handle('monHw', (e) => (monTrusted(e) ? engine.hardware() : null));
+  /* PawnIO: podpisany sterownik, bez którego Windows nie poda temperatur, napięć i mocy procesora. Instalację (z oficjalnego
+     repozytorium winget) uruchamia sam użytkownik; widzi ją w osobnym oknie i zatwierdza w pytaniu systemu. */
+  ipcMain.handle('monDriver', (e) => {
+    if (!monTrusted(e) || process.platform !== 'win32') return false;
+    return new Promise((done) => {
+      execFile('where.exe', ['winget'], { windowsHide: true, timeout: 8000 }, (err) => {
+        if (err) { shell.openExternal('https://pawnio.eu/').catch(() => {}); return done('web'); }
+        try { spawn('cmd.exe', ['/d', '/c', 'start', 'PawnIO', '/wait', 'winget', 'install', '--id', 'namazso.PawnIO', '-e', '--source', 'winget'], { shell: false, stdio: 'ignore', windowsHide: true }).on('error', () => done(false)).on('close', () => done('done')); }
+        catch (x) { done(false); }
+      });
+    });
+  });
+  ipcMain.handle('monRestart', (e) => { if (!monTrusted(e)) return false; try { engine.stop(); } catch (x) { /* zamykanie */ } app.relaunch(); app.quit(); return true; });
   ipcMain.handle('monNotify', (e, title, body) => {
     if (!monTrusted(e) || typeof title !== 'string' || typeof body !== 'string' || title.length > 100 || body.length > 300) return false;
     try { const { Notification } = require('electron'); if (Notification.isSupported()) { new Notification({ title, body, icon: path.join(__dirname, 'icon.png') }).show(); return true; } } catch (x) { /* bez powiadomień */ }

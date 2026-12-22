@@ -123,10 +123,18 @@ jobs:
             const eng = createEngine({ core, fs, os, path, net, execFile, spawn, platform: 'win32', helperPath, tmpdir: os.tmpdir() });
             await eng.start({ elevate });
             const t0 = Date.now(); let s = eng.read();
-            while (Date.now() - t0 < 40000) { s = eng.read(); if (s.mode === 'helper') break; await new Promise((r) => setTimeout(r, 500)); }
+            while (Date.now() - t0 < 60000) { s = eng.read(); if (s.mode === 'helper' && eng.hardware().kind === 'windows') break; await new Promise((r) => setTimeout(r, 500)); }
             console.log('elevate=' + elevate, 'mode=' + s.mode, 'status=' + s.status, 'sensors=' + s.sensors.length, 'admin=' + s.admin);
+            const H = require(path.resolve('desktop/app/hw.js')), raw = eng.hardware();
+            if (raw.kind === 'windows') {
+              const d = H.fromWindows(raw);
+              console.log(H.report(H.sections(d, {}), 'Raport', (x) => x));
+              if (!d.cpu.brand || !d.cpu.cores || !d.cpu.cache['1d'] || !d.cpu.ins || !d.os.build || !d.ram) throw new Error('hardware description incomplete');
+              await new Promise((r) => setTimeout(r, 6000));
+              console.log(eng.read().sensors.filter((x) => /^(tz|win)\//.test(x.id) || x.hwType === 'network').map((x) => x.hw + ' / ' + x.name + ' = ' + x.value).join('\n'));
+            }
             eng.stop();
-            return s.mode === 'helper';
+            return s.mode === 'helper' && raw.kind === 'windows';
           }
           (async () => {
             const a = await run(false);
@@ -277,7 +285,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash -euo pipefail -c 'test -s previous/Monitor-Android.apk; adb install previous/Monitor-Android.apk; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb install -r Monitor-Android.apk; adb shell am force-stop io.github.jkusa87art.monitor; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb shell dumpsys package io.github.jkusa87art.monitor | tr -d "\r" | grep -E "versionCode=106([[:space:]]|$)"; adb uninstall io.github.jkusa87art.monitor'
+          script: bash -euo pipefail -c 'test -s previous/Monitor-Android.apk; adb install previous/Monitor-Android.apk; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb install -r Monitor-Android.apk; adb shell am force-stop io.github.jkusa87art.monitor; adb shell am start -W -n io.github.jkusa87art.monitor/.MainActivity; adb shell pidof io.github.jkusa87art.monitor; adb shell dumpsys package io.github.jkusa87art.monitor | tr -d "\r" | grep -E "versionCode=200([[:space:]]|$)"; adb uninstall io.github.jkusa87art.monitor'
       - if: env.UNSIGNED_APK != 'true'
         uses: actions/upload-artifact@v4
         with: { name: android, path: Monitor-Android.apk, if-no-files-found: error }

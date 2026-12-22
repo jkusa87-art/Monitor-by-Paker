@@ -262,6 +262,35 @@ class MainActivity : Activity() {
         }
 
 
+        /** Surowe dane o urządzeniu; opis układa wspólny kod (hw.js). Bez identyfikatorów i numerów seryjnych. */
+        @JavascriptInterface
+        fun monInfo(): String {
+            val o = org.json.JSONObject()
+            fun text(p: String): String = try { File(p).readText().take(60000) } catch (e: Exception) { "" }
+            try {
+                o.put("maker", Build.MANUFACTURER).put("model", Build.MODEL).put("board", Build.BOARD).put("hardware", Build.HARDWARE)
+                if (Build.VERSION.SDK_INT >= 31) o.put("soc", (Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL).trim())
+                o.put("release", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT).put("patch", Build.VERSION.SECURITY_PATCH).put("abi", Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+                o.put("cpuinfo", text("/proc/cpuinfo"))
+                val n = Runtime.getRuntime().availableProcessors()
+                o.put("cores", n)
+                val max = org.json.JSONArray()
+                for (i in 0 until n) max.put(text("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq").trim().toLongOrNull() ?: 0L)
+                o.put("max", max)
+                val mi = android.app.ActivityManager.MemoryInfo()
+                (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
+                o.put("ram", mi.totalMem)
+                val sf = android.os.StatFs(Environment.getDataDirectory().path)
+                o.put("disk", sf.blockCountLong * sf.blockSizeLong)
+                @Suppress("DEPRECATION") val d = windowManager.defaultDisplay
+                val m = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION") d.getRealMetrics(m)
+                o.put("screen", "${m.widthPixels} × ${m.heightPixels}").put("hz", d.refreshRate.toDouble())
+                o.put("boot", System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime())
+            } catch (e: Exception) { }
+            return o.toString()
+        }
+
         @JavascriptInterface
         fun monNotify(text: String) {
             if (text.length <= 300) toast(text)

@@ -20,7 +20,14 @@
   document.title = NAME;
   if (android && window.PakerAndroid.setLang) window.PakerAndroid.setLang(LANG);
   /* nazwy czujników wytwarzane przez program są po polsku (klucze tłumaczeń); nazwy ze sprzętu zostają bez zmian */
-  const tn = (s) => { const m = /^Rdzeń (\d+)$/.exec(s); return m ? T('Rdzeń {n}', { n: m[1] }) : T(s); };
+  const tn = (s) => {
+    let m = /^(?:Rdzeń |CPU Core #)(\d+)$/.exec(s); if (m) return T('Rdzeń {n}', { n: m[1] });
+    if ((m = /^CPU Core #(\d+) Thread #(\d+)$/.exec(s))) return T('Rdzeń {n}', { n: m[1] }) + ' · ' + T('wątek {n}', { n: m[2] });
+    if ((m = /^Temperature (?:#)?(\d+)$/.exec(s))) return T('Temperatura') + ' ' + m[1];
+    return T(M.NAMES[s] || s);
+  };
+  const th = (s) => T(M.HWNAMES[s] || s);
+  const H = window.PakerHw;
 
   /* ====================== ustawienia i stan ====================== */
   const cfg = Object.assign({ f: false, interval: 1000, elevate: true, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 1000, scope: 'chart' }, store.get('cfg', {}));
@@ -50,10 +57,11 @@
   <div id="alertBar" class="alertbar" role="alert" hidden></div>
   <nav class="tabsbar" role="tablist">
     <button class="mtab on" id="tabSens" role="tab" aria-selected="true">${T('Czujniki')}</button>
+    <button class="mtab" id="tabHw" role="tab" aria-selected="false">${T('Sprzęt')}</button>
     <button class="mtab" id="tabChart" role="tab" aria-selected="false">${T('Wykres')}</button>
     <button class="mtab" id="tabAlert" role="tab" aria-selected="false">${T('Alarmy')}</button>
     <button class="mtab" id="tabHist" role="tab" aria-selected="false">${T('Historia')}</button>
-    <button class="mtab" id="tabSet" role="tab" aria-selected="false">${T('Ustawienia')}</button>
+    <button class="mtab" id="tabBench" role="tab" aria-selected="false">${T('Test')}</button>
   </nav>
 
   <div class="page one" id="pgSens">
@@ -65,9 +73,27 @@
           <option value="">${T('Wszystkie typy')}</option><option value="temp">${T('Temperatury')}</option><option value="load">${T('Obciążenie')}</option>
           <option value="fan">${T('Wentylatory')}</option><option value="clock">${T('Zegary')}</option><option value="power">${T('Moc i napięcie')}</option></select>
       </div>
+      <div class="drv" id="sDrv" hidden><div><b>${T('Temperatury, napięcia i moc procesora są wyłączone')}</b><span>${T('Windows podaje je tylko przez sterownik. Program użyje bezpłatnego, podpisanego sterownika PawnIO – instalację zobaczysz i zatwierdzisz w osobnym oknie.')}</span></div><button class="btn pri" id="sDrvBtn">${T('Włącz')}</button></div>
       <div id="sList"></div>
       <div class="note" id="sEmpty" hidden>${T('Brak czujników do pokazania. Ta platforma nie udostępnia odczytów – użyj programu na komputer lub Androida.')}</div>
-      <div class="note" id="sHint" style="padding-top:8px"></div>
+    </div></section>
+  </div>
+
+  <div class="page one" id="pgHw" hidden>
+    <section class="card"><div class="pad hw">
+      <div class="hwtop"><nav id="hwNav" class="chips"></nav><span class="sp"></span><button class="btn sm" id="hwCopy">${T('Kopiuj')}</button><button class="btn sm" id="hwSave">${T('Zapisz raport')}</button></div>
+      <div id="hwBody" class="hwbody"></div>
+    </div></section>
+  </div>
+
+  <div class="page one" id="pgBench" hidden>
+    <section class="card"><h2>${T('Test wydajności')}</h2><div class="pad">
+      <div class="tiles"><div class="tile"><span class="gl">${T('Jeden rdzeń')}</span><b class="v" id="bOne">–</b><span class="u">${T('punkty')}</span></div>
+        <div class="tile"><span class="gl">${T('Wszystkie rdzenie')}</span><b class="v" id="bAll">–</b><span class="u">${T('punkty')}</span></div>
+        <div class="tile"><span class="gl">${T('Temperatura')}</span><b class="v" id="bTemp">–</b><span class="u" id="bTempU">&nbsp;</span></div></div>
+      <div class="row"><button class="btn pri" id="bRun">${T('Uruchom test')}</button><button class="btn" id="bStress">${T('Obciąż procesor')}</button><span class="note" id="bState" role="status"></span></div>
+      <div class="note" style="padding:8px 0">${T('Punkty porównuj tylko z wynikami tego programu. Obciążenie kończy się samo po 10 minutach albo gdy procesor osiągnie 95 °C.')}</div>
+      <h3 class="sub">${T('Poprzednie wyniki')}</h3><div id="bHist"></div>
     </div></section>
   </div>
 
@@ -107,7 +133,7 @@
   </div>
 
   <div class="page one" id="pgSet" hidden>
-    <section class="card"><h2>${T('Ustawienia')}</h2><div class="pad">
+    <section class="card" id="setCard"><div class="pad">
       <div class="two"><div class="fld"><label for="uUnit">${T('Jednostka temperatury')}</label><select id="uUnit"><option value="c">°C</option><option value="f">°F</option></select></div>
         <div class="fld"><label for="uInt">${T('Odświeżanie')}</label><select id="uInt"><option value="1000">1 s</option><option value="2000">2 s</option><option value="5000">5 s</option></select></div></div>
       <div id="uDesk" hidden>
@@ -129,58 +155,161 @@
   }
 
   /* ====================== zakładki ====================== */
-  const TABS = { Sens: 'pgSens', Chart: 'pgChart', Alert: 'pgAlert', Hist: 'pgHist', Set: 'pgSet' };
+  const TABS = { Sens: 'pgSens', Hw: 'pgHw', Chart: 'pgChart', Alert: 'pgAlert', Hist: 'pgHist', Bench: 'pgBench' };
   let tab = 'Sens';
   function showTab(k) {
     tab = k;
     for (const [n, pg] of Object.entries(TABS)) { $('#tab' + n).classList.toggle('on', n === k); $('#tab' + n).setAttribute('aria-selected', n === k); $('#' + pg).hidden = n !== k; }
+    if (k === 'Hw') loadHw();
     if (k === 'Alert') { tsig = ''; renderAlerts(); }
     renderAll();
   }
 
   /* ====================== czujniki ====================== */
-  const open = new Set(store.get('open', null) || []);
-  let openInit = store.get('open', null) !== null;
+  const closed = new Set(store.get('closed', []) || []);
   let sig = '', rows = new Map();
   const typeOk = (s, g) => !g || GROUPS[g].indexOf(s.type) >= 0;
   function sensorList() {
     const q = ($('#sFilter').value || '').trim().toLowerCase(), g = $('#sType').value;
-    return cur.filter((s) => typeOk(s, g) && (!q || (tn(s.name) + ' ' + T(s.hw)).toLowerCase().indexOf(q) >= 0));
+    return cur.filter((s) => typeOk(s, g) && (!q || (tn(s.name) + ' ' + th(s.hw)).toLowerCase().indexOf(q) >= 0));
   }
   function renderTiles() {
     const t = M.pickTiles(cur);
-    $('#tiles').innerHTML = t.map((x) => `<div class="tile"><span class="gl">${esc(T(x.key))}</span><b class="v" data-tid="${esc(x.sensor.id)}">${esc(fv(x.sensor))}</b><span class="u">${esc(T(x.sensor.hw))}</span></div>`).join('');
+    $('#tiles').innerHTML = t.map((x) => `<div class="tile"><span class="gl">${esc(T(x.key))}</span><b class="v" data-tid="${esc(x.sensor.id)}">${esc(fv(x.sensor))}</b><span class="u">${esc(th(x.sensor.hw))}</span></div>`).join('');
   }
   function renderSensors() {
     const list = sensorList();
     $('#sEmpty').hidden = cur.length > 0;
     const sg = list.map((s) => s.id).join('|') + '#' + cfg.pins.join(',') + '#' + cfg.chart.join(',') + '#' + (cfg.f ? 1 : 0);
-    if (sg !== sig) {
-      sig = sg; rows = new Map();
+    const cols = $('#sList').clientWidth > 1000 ? 2 : 1;
+    if (sg + cols !== sig) {
+      sig = sg + cols; rows = new Map();
       const groups = new Map();
       for (const s of list) { if (!groups.has(s.hw)) groups.set(s.hw, []); groups.get(s.hw).push(s); }
-      if (!openInit && groups.size) { Array.from(groups.keys()).slice(0, 2).forEach((g) => open.add(g)); openInit = true; store.set('open', Array.from(open)); }
       const q = ($('#sFilter').value || '').trim() || $('#sType').value;
-      $('#sList').innerHTML = Array.from(groups.entries()).map(([hw, ss]) => `<details class="grp" data-hw="${esc(hw)}"${open.has(hw) || q ? ' open' : ''}><summary><b>${esc(T(hw))}</b> <small>${ss.length}</small></summary>
-        <table class="stab"><thead><tr><th></th><th></th><th></th><th></th><th class="r">${T('min')}</th><th class="r">${T('maks.')}</th></tr></thead><tbody>${ss.map((s) => `<tr data-id="${esc(s.id)}">
-          <td><input type="checkbox" class="pc" data-act="chart" ${cfg.chart.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Na wykres')}: ${esc(tn(s.name))}" title="${T('Na wykres')}"></td>
-          ${desktop ? `<td><input type="checkbox" class="pc" data-act="pin" ${cfg.pins.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Do widżetu')}: ${esc(tn(s.name))}" title="${T('Do widżetu')}"></td>` : '<td></td>'}
-          <td class="nm">${esc(tn(s.name))}</td><td class="r mn"></td><td class="r mx"></td></tr>`).join('')}</tbody></table></details>`).join('');
-      $$('#sList details').forEach((d) => { d.ontoggle = () => { if (d.open) open.add(d.dataset.hw); else open.delete(d.dataset.hw); store.set('open', Array.from(open)); }; });
-      $$('#sList tbody tr').forEach((tr) => { rows.set(tr.dataset.id, tr); });
+      const box = Array.from({ length: cols }, () => ({ n: 0, h: '' })), span = desktop ? 6 : 5;
+      for (const [hw, ss] of groups) {
+        const parts = M.TGROUPS.map(([g, types]) => [g, ss.filter((x) => types.indexOf(x.type) >= 0)]).filter((x) => x[1].length);
+        const h = `<details class="grp" data-hw="${esc(hw)}"${!closed.has(hw) || q ? ' open' : ''}><summary><b>${esc(th(hw))}</b> <small>${ss.length}</small></summary>
+        <table class="stab"><thead><tr><th></th><th class="r">${T('teraz')}</th><th class="r">${T('min')}</th><th class="r">${T('maks.')}</th><th class="c">${T('Wykres')}</th>${desktop ? `<th class="c">${T('Widżet')}</th>` : ''}</tr></thead><tbody>${parts.map(([g, xs]) => `<tr class="gh"><td colspan="${span}">${T(g)}</td></tr>` + xs.map((s) => `<tr data-id="${esc(s.id)}">
+          <td class="nm">${esc(tn(s.name))}</td><td class="r v"></td><td class="r mn"></td><td class="r mx"></td>
+          <td class="c"><input type="checkbox" class="pc" data-act="chart" ${cfg.chart.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Na wykres')}: ${esc(tn(s.name))}" title="${T('Na wykres')}"></td>
+          ${desktop ? `<td class="c"><input type="checkbox" class="pc" data-act="pin" ${cfg.pins.indexOf(s.id) >= 0 ? 'checked' : ''} aria-label="${T('Do widżetu')}: ${esc(tn(s.name))}" title="${T('Do widżetu')}"></td>` : ''}</tr>`).join('')).join('')}</tbody></table></details>`;
+        const b = box.reduce((a, x) => (x.n < a.n ? x : a)); b.h += h; b.n += ss.length + parts.length + 3;
+      }
+      $('#sList').innerHTML = box.map((b) => `<div>${b.h}</div>`).join(''); $('#sList').className = 'tree c' + cols;
+      $$('#sList details').forEach((d) => { d.ontoggle = () => { if (d.open) closed.delete(d.dataset.hw); else closed.add(d.dataset.hw); store.set('closed', Array.from(closed)); }; });
+      $$('#sList tbody tr[data-id]').forEach((tr) => { rows.set(tr.dataset.id, tr); });
       $$('#sList .pc').forEach((cb) => { cb.onchange = () => { const id = cb.closest('tr').dataset.id, arr = cb.dataset.act === 'pin' ? cfg.pins : cfg.chart; const i = arr.indexOf(id); if (cb.checked && i < 0) arr.push(id); if (!cb.checked && i >= 0) arr.splice(i, 1); if (cfg.chart.length > 8) cfg.chart.length = 8; saveCfg(); }; });
     }
     for (const s of list) {
       const tr = rows.get(s.id); if (!tr) continue;
-      let v = tr.querySelector('.v');
-      if (!v) { v = document.createElement('td'); v.className = 'r v'; tr.insertBefore(v, tr.querySelector('.mn')); }
-      v.textContent = fv(s);
+      tr.querySelector('.v').textContent = fv(s);
       const st = hist.stats(s.id);
       if (st) { tr.querySelector('.mn').textContent = M.fmtValue(s.type, st.min, { f: cfg.f }); tr.querySelector('.mx').textContent = M.fmtValue(s.type, st.max, { f: cfg.f }); }
     }
+    $('#sDrv').hidden = !(desktop && info.mode === 'helper' && !info.driver);
     renderTiles();
   }
   ['#sFilter', '#sType'].forEach((s) => { const el = $(s); if (el) el.oninput = el.onchange = () => { sig = ''; renderSensors(); }; });
+
+  /* ====================== sprzęt ====================== */
+  let hwData = null, hwSec = store.get('hwsec', 'cpu'), hwSig = '', hwBusy = false;
+  const fdate = (x, time) => { if (!x) return ''; const d = new Date(x); if (isNaN(d)) return ''; const l = LANG === 'zh' ? 'zh-CN' : LANG; return time ? d.toLocaleString(l, { dateStyle: 'medium', timeStyle: 'short' }) : d.toLocaleDateString(l, { dateStyle: 'medium' }); };
+  function webGpu() {
+    try { const g = document.createElement('canvas').getContext('webgl'), x = g && g.getExtension('WEBGL_debug_renderer_info'); return g ? [{ name: String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)), maker: String(g.getParameter(x ? x.UNMASKED_VENDOR_WEBGL : g.VENDOR)) }] : []; } catch (e) { return []; }
+  }
+  async function loadHw() {
+    if (hwData && !hwData.partial || hwBusy || widgetMode) return;
+    hwBusy = true;
+    try {
+      const scr = [{ name: '', res: Math.round(screen.width * devicePixelRatio) + ' × ' + Math.round(screen.height * devicePixelRatio) }];
+      if (desktop && window.paker.monHw) {
+        const r = await window.paker.monHw();
+        if (r && r.kind === 'windows') hwData = H.fromWindows(r);
+        else if (r && r.kind === 'ready') { hwData = r.data; hwData.gpu = webGpu(); hwData.mon = scr; }
+        else if (r) { hwData = H.fromWindows(r); hwData.cpu.threads = r.threads; hwData.gpu = webGpu(); hwData.mon = scr; hwData.partial = !!r.wait; }
+      } else if (android && window.PakerAndroid.monInfo) { hwData = H.fromAndroid(JSON.parse(window.PakerAndroid.monInfo())); hwData.gpu = webGpu(); }
+      else { const nav = navigator; hwData = { cpu: { threads: nav.hardwareConcurrency, cache: {} }, board: { slots: [] }, gpu: webGpu(), mon: scr, disks: [], net: [], chips: [], os: { name: (nav.userAgentData && nav.userAgentData.platform) || nav.platform }, ram: (nav.deviceMemory || 0) * 1073741824 }; }
+    } catch (e) { /* spróbujemy przy następnym odczycie */ }
+    hwBusy = false; hwSig = ''; if (tab === 'Hw') renderHw();
+  }
+  function liveCpu() {
+    const by = (hw, t) => cur.filter((x) => x.hwType === hw && x.type === t), pick = (l, re) => l.find((x) => re.test(x.name)), t = {};
+    M.pickTiles(cur).forEach((x) => { t[x.key] = x.sensor; });
+    const v = pick(by('cpu', 'voltage'), /core|vid/i) || by('cpu', 'voltage')[0];
+    return { clock: t.Zegar && t.Zegar.value, load: t['Obciążenie CPU'] && fv(t['Obciążenie CPU']), temp: t.CPU && fv(t.CPU), power: t['Moc procesora'] && fv(t['Moc procesora']), volt: v && fv(v), mem: t['Pamięć'] && fv(t['Pamięć']) };
+  }
+  const hwSections = () => H.sections(hwData, liveCpu(), { T, date: fdate });
+  function renderHw() {
+    if (!hwData || hwData.partial) loadHw();
+    if (!hwData) { $('#hwBody').innerHTML = `<div class="empty">${T('Odczytuję dane o sprzęcie…')}</div>`; return; }
+    const secs = hwSections(), sec = secs.find((x) => x.id === hwSec) || secs[0]; if (!sec) return;
+    const g = LANG + sec.id + JSON.stringify(sec.cards.map((c) => [c.title, c.rows.map((r) => r[0])]));
+    if (g !== hwSig) {
+      hwSig = g;
+      $('#hwNav').innerHTML = secs.map((x) => `<button class="chip${x === sec ? ' on' : ''}" data-s="${x.id}">${esc(T(x.title))}</button>`).join('');
+      $$('#hwNav .chip').forEach((b) => { b.onclick = () => { hwSec = b.dataset.s; store.set('hwsec', hwSec); renderHw(); }; });
+      $('#hwBody').innerHTML = sec.cards.map((c, i) => `<div class="spec"><h3>${esc(T(c.title, c.vars))}</h3><dl>${c.rows.map((r, k) => `<dt>${esc(r[2] === 'raw' ? r[0] : T(r[0]))}</dt><dd data-c="${i}.${k}"></dd>`).join('')}</dl></div>`).join('');
+      $$('#hwBody dd').forEach((d) => { const [i, k] = d.dataset.c.split('.'), r = sec.cards[i].rows[k]; if (r[2] !== 'secret') return; const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = T('Pokaż'); b.onclick = () => { d.dataset.shown = '1'; d.textContent = r[1]; }; d.appendChild(b); d.dataset.secret = '1'; });
+    }
+    $$('#hwBody dd').forEach((d) => { if (d.dataset.secret) return; const [i, k] = d.dataset.c.split('.'), v = String(sec.cards[i].rows[k][1]); if (d.textContent !== v) d.textContent = v; });
+  }
+  async function saveText(text, name, mime) {
+    const bytes = new TextEncoder().encode('\ufeff' + text); let ok = true;
+    if (desktop) ok = !!(await window.paker.saveAs(name, b64(bytes)));
+    else if (android) ok = window.PakerAndroid.saveFile(b64(bytes), name, mime);
+    else { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: mime })); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
+    if (ok) toast(T('Zapisano'));
+  }
+  if (!widgetMode) {
+    const rep = () => H.report(hwSections(), NAME, T);
+    $('#hwSave').onclick = () => { if (hwData) saveText(rep(), 'monitor-' + new Date().toISOString().slice(0, 10) + '.txt', 'text/plain'); };
+    $('#hwCopy').onclick = async () => { if (!hwData) return; try { if (android) window.PakerAndroid.copyText(rep()); else await navigator.clipboard.writeText(rep()); toast(T('Skopiowano')); } catch (e) { const a = document.createElement('textarea'); a.value = rep(); document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast(T('Skopiowano')); } };
+    $('#sDrvBtn').onclick = async () => {
+      const b = $('#sDrvBtn'); if (b.dataset.done) { window.paker.monRestart(); return; }
+      b.disabled = true; const r = await window.paker.monDriver(); b.disabled = false;
+      if (r === 'done') { b.dataset.done = '1'; b.textContent = T('Uruchom program ponownie'); }
+    };
+  }
+
+  /* ====================== test wydajności ====================== */
+  let workers = [], stress = 0, stressT = 0;
+  const cores = () => Math.min(navigator.hardwareConcurrency || 4, 128);
+  const cpuTemp = () => { const x = M.pickTiles(cur).find((t) => t.key === 'CPU'); return x ? x.sensor : null; };
+  function stopWorkers() { workers.forEach((w) => w.terminate()); workers = []; }
+  function runWorkers(n, ms) {
+    stopWorkers();
+    return Promise.all(Array.from({ length: n }, () => new Promise((res, rej) => { const w = new Worker('bench.js'); workers.push(w); w.onmessage = (e) => res(e.data.rate); w.onerror = rej; w.postMessage({ ms }); }))).then((r) => { stopWorkers(); return r.reduce((a, b) => a + b, 0); });
+  }
+  function renderBench() {
+    const t = cpuTemp(); $('#bTemp').textContent = t ? fv(t) : '–'; $('#bTempU').textContent = t ? tn(t.name) : ' ';
+    const h = store.get('bench', []);
+    $('#bHist').innerHTML = h.length ? `<table class="stab"><thead><tr><th></th><th class="r">${T('Jeden rdzeń')}</th><th class="r">${T('Wszystkie rdzenie')}</th></tr></thead><tbody>${h.slice().reverse().map((x) => `<tr><td class="nm">${esc(fdate(x.t, true))}</td><td class="r">${+x.one}</td><td class="r">${+x.all}</td></tr>`).join('')}</tbody></table>` : `<div class="empty" style="padding:12px">${T('Brak wyników.')}</div>`;
+  }
+  function endStress(msg) { if (!stress) return; stress = 0; stopWorkers(); $('#bStress').textContent = T('Obciąż procesor'); $('#bRun').disabled = false; $('#bState').textContent = msg || ''; }
+  function stressTick() {
+    if (!stress) return;
+    const s = Math.floor((Date.now() - stressT) / 1000), t = cpuTemp();
+    if (t && t.value >= 95) endStress(T('Zatrzymano: procesor osiągnął {t}.', { t: fv(t) }));
+    else if (s >= 600) endStress(T('Zakończono po 10 minutach.'));
+    else $('#bState').textContent = T('Obciążenie trwa') + ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  if (!widgetMode) {
+    $('#bRun').onclick = async () => {
+      $('#bRun').disabled = $('#bStress').disabled = true; $('#bOne').textContent = $('#bAll').textContent = '–';
+      try {
+        $('#bState').textContent = T('Mierzę jeden rdzeń…'); const one = Math.round(await runWorkers(1, 4000)); $('#bOne').textContent = one;
+        $('#bState').textContent = T('Mierzę wszystkie rdzenie…'); const all = Math.round(await runWorkers(cores(), 5000)); $('#bAll').textContent = all;
+        const h = store.get('bench', []); h.push({ t: Date.now(), one, all }); store.set('bench', h.slice(-10)); $('#bState').textContent = '';
+      } catch (e) { stopWorkers(); $('#bState').textContent = T('Błąd'); }
+      $('#bRun').disabled = $('#bStress').disabled = false; renderBench();
+    };
+    $('#bStress').onclick = () => {
+      if (stress) { endStress(); return; }
+      stress = 1; stressT = Date.now(); $('#bRun').disabled = true; $('#bStress').textContent = T('Zatrzymaj'); runWorkers(cores(), 600000).catch(() => {}); stressTick();
+    };
+  }
 
   /* ====================== wykres ====================== */
   const cvs = widgetMode ? null : $('#cv');
@@ -218,7 +347,7 @@
       ctx.stroke();
     });
     $('#cLegend').innerHTML = ids.map((id, k) => { const m = hist.meta.get(id), s = cur.find((x) => x.id === id);
-      return `<span class="lg"><i style="background:${PAL[k % PAL.length]}"></i>${esc(T(m.hw))} · ${esc(tn(m.name))}: <b>${s ? esc(fv(s)) : '–'}</b> <button class="btn sm" data-rm="${esc(id)}" aria-label="${T('Usuń')}">✕</button></span>`; }).join('');
+      return `<span class="lg"><i style="background:${PAL[k % PAL.length]}"></i>${esc(th(m.hw))} · ${esc(tn(m.name))}: <b>${s ? esc(fv(s)) : '–'}</b> <button class="btn sm" data-rm="${esc(id)}" aria-label="${T('Usuń')}">✕</button></span>`; }).join('');
     $$('#cLegend [data-rm]').forEach((b) => { b.onclick = () => { cfg.chart = cfg.chart.filter((x) => x !== b.dataset.rm); saveCfg(); sig = ''; drawChart(); }; });
     $('#cNote').textContent = !ids.length ? T('Zaznacz czujniki na liście, aby zobaczyć je na wykresie.') : same ? '' : T('Różne jednostki – każdy przebieg ma własną skalę.');
   }
@@ -226,7 +355,7 @@
 
   /* ====================== alarmy ====================== */
   const ruleUnit = (r) => { const t = r.target === 'temp' ? 'temp' : (hist.meta.get(String(r.target).slice(3)) || {}).type; return t ? ' ' + M.unit(t) : ''; };
-  const ruleText = (r) => { const target = r.target === 'temp' ? T('Dowolna temperatura') : (() => { const m = hist.meta.get(r.target.slice(3)); return m ? T(m.hw) + ' · ' + tn(m.name) : r.target.slice(3); })();
+  const ruleText = (r) => { const target = r.target === 'temp' ? T('Dowolna temperatura') : (() => { const m = hist.meta.get(r.target.slice(3)); return m ? th(m.hw) + ' · ' + tn(m.name) : r.target.slice(3); })();
     return T(r.op === 'lt' ? '{t} ≤ {v}, przez {s} s' : '{t} ≥ {v}, przez {s} s', { t: target, v: r.value + ruleUnit(r), s: r.secs }); };
   let tsig = '';
   const unitHint = () => { const v = $('#aTarget').value, t = v === 'temp' ? 'temp' : (cur.find((x) => 'id:' + x.id === v) || {}).type; $('#aUnit').textContent = t && M.unit(t) ? '(' + M.unit(t) + ')' : ''; };
@@ -234,7 +363,7 @@
     const sel = $('#aTarget'); if (!sel) return;
     const g = cur.map((x) => x.id).join('|'); if (g === tsig) return; tsig = g;
     const old = sel.value;
-    sel.innerHTML = `<option value="temp">${T('Dowolna temperatura')}</option>` + cur.map((x) => `<option value="id:${esc(x.id)}">${esc(T(x.hw))} · ${esc(tn(x.name))}</option>`).join('');
+    sel.innerHTML = `<option value="temp">${T('Dowolna temperatura')}</option>` + cur.map((x) => `<option value="id:${esc(x.id)}">${esc(th(x.hw))} · ${esc(tn(x.name))}</option>`).join('');
     if (old) sel.value = old;
     unitHint();
   }
@@ -255,7 +384,7 @@
   }
   function onEvents(evs) {
     for (const ev of evs) {
-      const nm = T(ev.sensor.hw) + ' · ' + tn(ev.sensor.name), v = M.fmtValue(ev.sensor.type, ev.value, { f: cfg.f });
+      const nm = th(ev.sensor.hw) + ' · ' + tn(ev.sensor.name), v = M.fmtValue(ev.sensor.type, ev.value, { f: cfg.f });
       const text = ev.kind === 'on' ? T('Alarm: {s} – {v}', { s: nm, v }) : T('Wartość wróciła do normy: {s} – {v}', { s: nm, v });
       alog.push({ t: ev.t, kind: ev.kind, text }); if (alog.length > 40) alog.shift();
       const bar = $('#alertBar');
@@ -292,12 +421,7 @@
       const ids = $('#hScope').value === 'all' ? Array.from(hist.data.keys()) : cfg.chart.filter((id) => hist.data.has(id));
       if (!ids.length || !hist.n) { toast(T('Brak danych do eksportu.')); return; }
       const text = M.csv(hist, ids, Date.now() - (+$('#hWin').value) * 1000, +$('#hStep').value, cfg.f);
-      const bytes = new TextEncoder().encode('\ufeff' + text), name = 'monitor-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', mime = 'text/csv';
-      let ok = true;
-      if (desktop) ok = !!(await window.paker.saveAs(name, b64(bytes)));
-      else if (android) ok = window.PakerAndroid.saveFile(b64(bytes), name, mime);
-      else { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: mime })); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
-      if (ok) toast(T('Zapisano'));
+      await saveText(text, 'monitor-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv', 'text/csv');
     };
   }
 
@@ -316,7 +440,6 @@
     if (desktop && info.status === 'denied') warn.push(T('Odmówiono uprawnień administratora – działa tryb ograniczony (mniej czujników).'));
     if (desktop && info.status === 'nohelper') warn.push(T('Nie znaleziono pomocnika czujników – działa tryb podstawowy.'));
     if (desktop && info.status === 'timeout') warn.push(T('Pomocnik czujników nie odpowiedział – działa tryb podstawowy.'));
-    if (desktop && info.mode === 'helper' && !info.driver) warn.push(T('Brak temperatur procesora: LibreHardwareMonitor potrzebuje sterownika PawnIO (pawnio.eu, albo polecenie winget install PawnIO). Zainstaluj go samodzielnie i uruchom program ponownie.'));
     if (android) warn.push(T('Android udostępnia aplikacjom tylko część czujników: baterię, pamięć, miejsce na dysku i – jeśli system pozwala – strefy termiczne.'));
     if (desktop && info.mode === 'linux' && !cur.some((s) => s.type === 'temp')) warn.push(T('Brak temperatur: sprawdź, czy załadowane są moduły jądra czujników (np. coretemp, k10temp).'));
     $('#uWarn').hidden = !warn.length; $('#uWarn').innerHTML = warn.map(esc).join('<br>');
@@ -325,6 +448,8 @@
     $('#uUnit').value = cfg.f ? 'f' : 'c'; $('#uInt').value = String(cfg.interval);
     $('#uUnit').onchange = () => { cfg.f = $('#uUnit').value === 'f'; saveCfg(); sig = ''; renderAll(); };
     $('#uInt').onchange = () => { cfg.interval = +$('#uInt').value; saveCfg(); };
+    /* ustawienia programu są zakładką w oknie ikony ustawień */
+    window.PakerProgramSettings = { mount(root) { const c = $('#setCard'); root.appendChild(c); renderSettings(); return () => { $('#pgSet').appendChild(c); }; } };
     if (desktop) {
       $('#uDesk').hidden = false; $('#uElev').checked = !!cfg.elevate;
       $('#uElev').onchange = () => { cfg.elevate = $('#uElev').checked; saveCfg(); };
@@ -352,7 +477,9 @@
     else if (tab === 'Chart') drawChart();
     else if (tab === 'Alert') fillTargets();
     else if (tab === 'Hist') renderHist();
-    else if (tab === 'Set') renderSettings();
+    else if (tab === 'Hw') renderHw();
+    else if (tab === 'Bench') renderBench();
+    renderSettings();
   }
   async function readOnce() {
     let snap = null;
@@ -370,6 +497,7 @@
       if (!widgetMode) {
         const now = Date.now();
         hist.push(now, cur);
+        stressTick();
         onEvents(M.evalRules(cfg.rules, cur, astate, now));
         if (!cfg.chart.length && cur.length && !cfg.seeded) { cfg.chart = M.pickTiles(cur).slice(0, 3).map((x) => x.sensor.id); cfg.seeded = true; saveCfg(); sig = ''; }
       }
@@ -378,7 +506,7 @@
     timer = setTimeout(tick, widgetMode ? 1000 : cfg.interval);
   }
   function startLoop() { if (running) return; running = true; tick(); }
-  function stopLoop() { running = false; clearTimeout(timer); }
+  function stopLoop() { if (!widgetMode) endStress(); running = false; clearTimeout(timer); }
   window.pakerPause = () => { if (android) stopLoop(); };
   document.addEventListener('visibilitychange', () => { if (android) { if (document.hidden) stopLoop(); else startLoop(); } else if (!document.hidden) renderAll(); });
   window.addEventListener('storage', () => { if (widgetMode) renderWidget(); });

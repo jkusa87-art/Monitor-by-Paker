@@ -84,6 +84,7 @@ internal static class Program
             IsStorageEnabled = true,
             IsControllerEnabled = true,
             IsBatteryEnabled = true,
+            IsNetworkEnabled = true,
         };
         try { computer.Open(); } catch (Exception) { /* działamy z tym, co się da */ }
 
@@ -94,6 +95,21 @@ internal static class Program
                 client.Connect(8000);
                 using (var w = new StreamWriter(client, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" })
                 {
+                    // opis sprzętu i liczniki systemu czyta osobny wątek, żeby nie opóźniały czujników
+                    string info = null, extra = "", cpuName = "CPU";
+                    bool sent = false;
+                    foreach (IHardware hw in computer.Hardware) if (hw.HardwareType == HardwareType.Cpu) { cpuName = hw.Name; break; }
+                    var side = new Thread(() =>
+                    {
+                        try { Volatile.Write(ref info, HardwareInfo.Json(Esc)); } catch (Exception) { Volatile.Write(ref info, "{}"); }
+                        while (true)
+                        {
+                            try { Volatile.Write(ref extra, HardwareInfo.Counters(Esc).Replace("\"@cpu\"", Esc(cpuName))); } catch (Exception) { }
+                            Thread.Sleep(Math.Max(interval, 2000));
+                        }
+                    }) { IsBackground = true };
+                    side.SetApartmentState(ApartmentState.MTA);
+                    side.Start();
                     while (ParentAlive(parent))
                     {
                         var sb = new StringBuilder(16384);
@@ -102,8 +118,12 @@ internal static class Program
                         {
                             try { Collect(hw, sb, ref first, ref cpuTemp); } catch (Exception) { /* pojedynczy czujnik nie zatrzymuje reszty */ }
                         }
+                        string more = Volatile.Read(ref extra);
+                        if (more.Length > 0) { if (!first) sb.Append(','); sb.Append(more); }
                         string line = "{\"v\":1,\"driver\":" + (cpuTemp ? "true" : "false") + ",\"admin\":" + (admin ? "true" : "false") + ",\"s\":[" + sb + "]}";
                         w.WriteLine(line);
+                        string about = Volatile.Read(ref info);
+                        if (!sent && about != null) { w.WriteLine("{\"v\":1,\"i\":" + about + "}"); sent = true; }
                         Thread.Sleep(interval);
                     }
                 }
