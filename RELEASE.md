@@ -1,16 +1,5 @@
-## monitor 0.2.0
+## monitor 0.2.1
 
-- **Czujniki jak w dużych programach:** drzewo sprzętu z temperaturami, napięciami, mocą, prądami, zegarami, obciążeniem i szybkością; wartość teraz, najmniejsza i największa. Doszły karty sieciowe i strefy termiczne.
-- **Nowa zakładka „Sprzęt”:** procesor (nazwa kodowa, rdzenie, pamięć podręczna, instrukcje), płyta główna i BIOS, moduły pamięci, grafika i ekrany, dyski, sieć, system. Raport do pliku tekstowego (bez numerów seryjnych).
-- **Nowa zakładka „Test”:** wydajność jednego i wszystkich rdzeni oraz obciążenie procesora z samoczynnym zatrzymaniem.
-- Temperatury procesora w Windows włącza się jednym przyciskiem (sterownik PawnIO).
-- Poprawka: kafelek „Bateria” pokazuje naładowanie, a nie zużycie baterii.
-- Ustawienia programu są w oknie ikony ustawień.
+**Jeden folder na pliki.** Program domyślnie zapisuje w `Pobrane/Paker/Monitor`. Inny folder wybierzesz w ustawieniach. Pliki zapisane wcześniej zostają tam, gdzie są.
 
----
-
-- Sensor tree with temperatures, voltages, power, currents, clocks, load and speed: current, lowest and highest values. Network adapters and thermal zones added.
-- New “Hardware” tab: processor, motherboard and BIOS, memory modules, graphics and screens, drives, network, system; text report without serial numbers.
-- New “Test” tab: single-core and all-core performance, and a processor stress test that stops by itself.
-- Processor temperatures on Windows can be turned on with one button (PawnIO driver).
-- Fix: the “Battery” tile shows the charge, not the battery wear.
+**One folder for your files.** The program saves to `Downloads/Paker/Monitor` by default. You can choose another folder in the settings. Files saved earlier stay where they are.

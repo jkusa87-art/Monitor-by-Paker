@@ -11,3 +11,4 @@ contextBridge.exposeInMainWorld('paker', {
   monNotify: (title, body) => ipcRenderer.invoke('monNotify', title, body),
   monWidget: (act) => ipcRenderer.invoke('monWidget', act),
 });
+contextBridge.exposeInMainWorld('pakerFolder', (a) => ipcRenderer.invoke('paker-folder', a));

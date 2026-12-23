@@ -1,6 +1,6 @@
 {
   "name": "monitor-by-paker",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Monitor by Paker — shows what your hardware is doing",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
@@ -20,7 +20,7 @@
     "productName": "Monitor by Paker",
     "files": [
       "main.js",
-      "preload.js",
+      "paker-folder.js", "preload.js",
       "app/**/*",
       "build/icon.png",
       "icon.png",
