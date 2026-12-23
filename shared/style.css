@@ -205,3 +205,4 @@ html.widget #app{padding:0}
 .ps-box #setCard{border:0;background:none}.ps-box #setCard .pad{padding:4px 0}
 @media (min-width:901px) and (min-height:560px){#pgSens:not([hidden]){display:flex;flex-direction:column}#pgSens>.card{flex:1}#pgSens .tiles{flex:none}#pgHw>.card,#pgBench>.card{overflow:auto}}
 @media(max-width:560px){.hwtop{flex-wrap:wrap}.drv{flex-direction:column;align-items:flex-start}.tree .stab .mn,.tree .stab .mx,.tree .stab thead th:nth-child(3),.tree .stab thead th:nth-child(4){display:none}.tree .stab thead th:nth-child(5){display:table-cell}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.spec h3.mods{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}

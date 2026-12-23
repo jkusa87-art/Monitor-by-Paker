@@ -241,16 +241,21 @@
     return { clock: t.Zegar && t.Zegar.value, load: t['Obciążenie CPU'] && fv(t['Obciążenie CPU']), temp: t.CPU && fv(t.CPU), power: t['Moc procesora'] && fv(t['Moc procesora']), volt: v && fv(v), mem: t['Pamięć'] && fv(t['Pamięć']) };
   }
   const hwSections = () => H.sections(hwData, liveCpu(), { T, date: fdate });
+  let hwMod = 0;
   function renderHw() {
     if (!hwData || hwData.partial) loadHw();
     if (!hwData) { $('#hwBody').innerHTML = `<div class="empty">${T('Odczytuję dane o sprzęcie…')}</div>`; return; }
     const secs = hwSections(), sec = secs.find((x) => x.id === hwSec) || secs[0]; if (!sec) return;
-    const g = LANG + sec.id + JSON.stringify(sec.cards.map((c) => [c.title, c.rows.map((r) => r[0])]));
+    const mods = sec.cards.map((c, i) => (c.title === 'Moduł {n}' ? i : -1)).filter((i) => i >= 0); if (hwMod >= mods.length) hwMod = 0;
+    const g = LANG + sec.id + hwMod + JSON.stringify(sec.cards.map((c) => [c.title, c.rows.map((r) => r[0])]));
     if (g !== hwSig) {
       hwSig = g;
       $('#hwNav').innerHTML = secs.map((x) => `<button class="chip${x === sec ? ' on' : ''}" data-s="${x.id}">${esc(T(x.title))}</button>`).join('');
       $$('#hwNav .chip').forEach((b) => { b.onclick = () => { hwSec = b.dataset.s; store.set('hwsec', hwSec); renderHw(); }; });
-      $('#hwBody').innerHTML = sec.cards.map((c, i) => `<div class="spec"><h3>${esc(T(c.title, c.vars))}</h3><dl>${c.rows.map((r, k) => `<dt>${esc(r[2] === 'raw' ? r[0] : T(r[0]))}</dt><dd data-c="${i}.${k}"></dd>`).join('')}</dl></div>`).join('');
+      /* kości pamięci w jednej ramce, przełączane przyciskami obok siebie */
+      const head = (c, i) => (mods.length > 1 && i === mods[hwMod] ? `<h3 class="mods">${mods.map((m, k) => `<button class="chip${k === hwMod ? ' on' : ''}" data-m="${k}">${esc(T(sec.cards[m].title, sec.cards[m].vars))}</button>`).join('')}</h3>` : `<h3>${esc(T(c.title, c.vars))}</h3>`);
+      $('#hwBody').innerHTML = sec.cards.map((c, i) => (mods.length > 1 && mods.includes(i) && i !== mods[hwMod] ? '' : `<div class="spec">${head(c, i)}<dl>${c.rows.map((r, k) => `<dt>${esc(r[2] === 'raw' ? r[0] : T(r[0]))}</dt><dd data-c="${i}.${k}"></dd>`).join('')}</dl></div>`)).join('');
+      $$('#hwBody .mods .chip').forEach((b) => { b.onclick = () => { hwMod = +b.dataset.m; renderHw(); }; });
       $$('#hwBody dd').forEach((d) => { const [i, k] = d.dataset.c.split('.'), r = sec.cards[i].rows[k]; if (r[2] !== 'secret') return; const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = T('Pokaż'); b.onclick = () => { d.dataset.shown = '1'; d.textContent = r[1]; }; d.appendChild(b); d.dataset.secret = '1'; });
     }
     $$('#hwBody dd').forEach((d) => { if (d.dataset.secret) return; const [i, k] = d.dataset.c.split('.'), v = String(sec.cards[i].rows[k][1]); if (d.textContent !== v) d.textContent = v; });
