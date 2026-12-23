@@ -1,6 +1,67 @@
-# Monitor by Paker / Monitor by Paker — pokaże, co dzieje się w Twoim sprzęcie
+<!-- PAKER:START -->
+<p align="center"><a href="https://pakersoft.com/?app=monitor"><img src=".github/readme/baner-pl.png" width="100%" alt="Monitor by Paker – pokaże, co dzieje się w Twoim sprzęcie"></a></p>
 
-[English](README.en.md)
+<p align="center"><b>🇵🇱 Polski</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English</a></p>
+
+<p align="center">
+  <a href="https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest"><img src="https://img.shields.io/github/v/release/jkusa87-art/Monitor-by-Paker?label=pobierz&style=for-the-badge&color=f08a24" alt="Najnowsza wersja"></a>
+  <a href="https://github.com/jkusa87-art/Monitor-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Monitor-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
+  <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Android%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Android | Linux">
+  <a href="https://pakersoft.com/?app=monitor"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
+</p>
+
+# Monitor by Paker
+
+**Pokaże, co dzieje się w Twoim sprzęcie.**
+
+Monitor temperatur, obciążenia, zegarów, wentylatorów, napięć i baterii: lista czujników, wykres na żywo, alarmy przegrzania, historia z eksportem do CSV i widżet na pulpicie. Windows korzysta z LibreHardwareMonitor, Linux z /sys, Android pokazuje to, co udostępnia system.
+
+## 📥 Pobierz
+
+Zawsze najnowsza wersja. Za darmo i bez konta.
+
+| System | Plik |
+|---|---|
+| **Windows 10 i 11** | [`Monitor-Windows.exe`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Windows.exe) |
+| **Android** | [`Monitor-Android.apk`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Android.apk) |
+| **Linux** | [`Monitor-Linux.AppImage`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Linux.AppImage) |
+
+Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego. Sumy kontrolne są w pliku `SHA256SUMS.txt` przy wydaniu.
+
+Bez instalowania: **[otwórz w przeglądarce](https://pakersoft.com/Monitor-by-Paker/)**.
+
+Wszystkie programy zainstalujesz i zaktualizujesz jednym kliknięciem w **[Menedżerze Paker](https://github.com/jkusa87-art/Paker-Menedzer)**.
+
+## 💬 Uwagi i pomysły
+
+Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosową](https://pakersoft.com/feedback/index.html#app=monitor&lang=pl)**. Możesz też pisać na pakersoft@gmail.com.
+
+[Prywatność](PRIVACY.md) · [Bezpieczeństwo](SECURITY.md) · [Licencja GNU GPL v3](LICENSE.txt) · [Składniki](NOTICE.md)
+
+## 🧰 Inne programy Paker
+
+<p align="center">
+  <a href="https://pakersoft.com/?app=paker"><img src="https://pakersoft.com/banner/paker.png" width="48" height="48" alt="Paker" title="Paker"></a>
+  <a href="https://pakersoft.com/?app=pdf-reader"><img src="https://pakersoft.com/banner/pdf-reader.png" width="48" height="48" alt="Czytnik PDF by Paker" title="Czytnik PDF by Paker"></a>
+  <a href="https://pakersoft.com/?app=pdf-editor"><img src="https://pakersoft.com/banner/pdf-editor.png" width="48" height="48" alt="Edytor PDF by Paker" title="Edytor PDF by Paker"></a>
+  <a href="https://pakersoft.com/?app=office"><img src="https://pakersoft.com/banner/office.png" width="48" height="48" alt="Office by Paker" title="Office by Paker"></a>
+  <a href="https://pakersoft.com/?app=print-to-pdf"><img src="https://pakersoft.com/banner/print-to-pdf.png" width="48" height="48" alt="Drukuj do PDF by Paker" title="Drukuj do PDF by Paker"></a>
+  <a href="https://pakersoft.com/?app=photo"><img src="https://pakersoft.com/banner/photo.png" width="48" height="48" alt="Przeglądarka i Edytor Zdjęć by Paker" title="Przeglądarka i Edytor Zdjęć by Paker"></a>
+  <a href="https://pakersoft.com/?app=video"><img src="https://pakersoft.com/banner/video.png" width="48" height="48" alt="Całe Twoje Wideo by Paker" title="Całe Twoje Wideo by Paker"></a>
+  <a href="https://pakersoft.com/?app=music"><img src="https://pakersoft.com/banner/music.png" width="48" height="48" alt="Cała Twoja Muzyka by Paker" title="Cała Twoja Muzyka by Paker"></a>
+  <a href="https://pakersoft.com/?app=radio"><img src="https://pakersoft.com/banner/radio.png" width="48" height="48" alt="Radio by Paker" title="Radio by Paker"></a>
+  <a href="https://pakersoft.com/?app=iptv"><img src="https://pakersoft.com/banner/iptv.png" width="48" height="48" alt="IPTV by Paker" title="IPTV by Paker"></a>
+  <a href="https://pakersoft.com/?app=wifi-scanner"><img src="https://pakersoft.com/banner/wifi-scanner.png" width="48" height="48" alt="Skaner Wi-Fi by Paker" title="Skaner Wi-Fi by Paker"></a>
+  <a href="https://pakersoft.com/?app=remote"><img src="https://pakersoft.com/banner/remote.png" width="48" height="48" alt="Pomoc Zdalna by Paker" title="Pomoc Zdalna by Paker"></a>
+  <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="HardCheck by Paker" title="HardCheck by Paker"></a>
+  <a href="https://pakersoft.com/?app=qr"><img src="https://pakersoft.com/banner/qr.png" width="48" height="48" alt="QR Skaner i Generator by Paker" title="QR Skaner i Generator by Paker"></a>
+</p>
+<p align="center"><a href="https://pakersoft.com/"><b>Zobacz wszystkie na pakersoft.com</b></a></p>
+
+<!-- PAKER:KONIEC -->
+
+---
 
 Monitor sprzętu z rodziny Paker: temperatury, obciążenie, zegary, wentylatory, napięcia i bateria na jednym ekranie.
 
