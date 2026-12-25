@@ -30,8 +30,9 @@
   const H = window.PakerHw;
 
   /* ====================== ustawienia i stan ====================== */
-  const cfg = Object.assign({ f: false, interval: 1000, elevate: true, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 1000, scope: 'chart' }, store.get('cfg', {}));
+  const cfg = Object.assign({ f: false, interval: 1000, elevate: true, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 0, scope: 'chart' }, store.get('cfg', {}));
   if (!Array.isArray(cfg.rules)) cfg.rules = M.DEFAULT_RULES.map((r) => Object.assign({}, r));
+  if (![0, 5000, 30000, 60000].includes(cfg.step)) cfg.step = 0; // dawna wartość 1000 zostawiała puste pole „Co ile”
   const saveCfg = () => store.set('cfg', cfg);
   const fv = (s) => M.fmtValue(s.type, s.value, { f: cfg.f });
   const hist = new M.History(3600);
@@ -62,6 +63,7 @@
     <button class="mtab" id="tabAlert" role="tab" aria-selected="false">${T('Alarmy')}</button>
     <button class="mtab" id="tabHist" role="tab" aria-selected="false">${T('Historia')}</button>
     <button class="mtab" id="tabBench" role="tab" aria-selected="false">${T('Test')}</button>
+    <button class="mtab" id="howTo" type="button">${T('Jak to działa')}</button>
   </nav>
 
   <div class="page one" id="pgSens">
@@ -513,6 +515,7 @@
   function startLoop() { if (running) return; running = true; tick(); }
   function stopLoop() { if (!widgetMode) endStress(); running = false; clearTimeout(timer); }
   window.pakerPause = () => { if (android) stopLoop(); };
+  window.pakerBack = () => { const g = $('.guide .ghead .btn'); if (!g) return false; g.click(); return true; };
   document.addEventListener('visibilitychange', () => { if (android) { if (document.hidden) stopLoop(); else startLoop(); } else if (!document.hidden) renderAll(); });
   window.addEventListener('storage', () => { if (widgetMode) renderWidget(); });
   window.addEventListener('resize', () => { if (tab === 'Chart') drawChart(); });
@@ -522,4 +525,16 @@
     if (desktop && !widgetMode) { try { info = await window.paker.monStart({ elevate: !!cfg.elevate }); } catch (e) { /* tryb podstawowy */ } }
     startLoop();
   })();
+
+  /* ====================== instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc) ====================== */
+  if (!widgetMode) $('#howTo').onclick = () => {
+    const title = T('Jak to działa');
+    if (!navigator.onLine) { toast(T('Do obejrzenia instrukcji potrzebny jest internet.')); return; }
+    const g = { Hw: 1, Chart: 2, Alert: 3, Hist: 2, Bench: 4 }[tab] || 0;
+    const d = document.createElement('div'); d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title);
+    d.innerHTML = `<div class="gbox"><div class="ghead"><h2>${title}</h2><button class="btn sm" aria-label="${T('Zamknij')}">✕</button></div><iframe title="${title}" src="https://pakersoft.com/pomoc/?app=monitor&amp;embed=1&amp;g=${g}&amp;lang=${LANG}&amp;theme=${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}"></iframe></div>`;
+    const key = (e) => { if (e.key === 'Escape') close(); }, close = () => { d.remove(); document.removeEventListener('keydown', key); $('#howTo').focus(); };
+    document.addEventListener('keydown', key); d.onclick = (e) => { if (e.target === d || e.target.closest('.ghead .btn')) close(); };
+    document.body.appendChild(d); $('.ghead .btn', d).focus();
+  };
 })();

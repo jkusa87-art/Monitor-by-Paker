@@ -9,6 +9,8 @@
   const CODES = ["en", "de", "fr", "es", "it", "pt", "nl", "cs", "sk", "uk", "ru", "tr", "zh"];
   const TAGLINE_KEY = "pokaże, co dzieje się w Twoim sprzęcie";
   const D = {
+    "Jak to działa": ["How it works", "So funktioniert es", "Comment ça marche", "Cómo funciona", "Come funziona", "Como funciona", "Zo werkt het", "Jak to funguje", "Ako to funguje", "Як це працює", "Как это работает", "Nasıl çalışır", "使用方法"],
+    "Do obejrzenia instrukcji potrzebny jest internet.": ["You need an internet connection to view the guide.", "Für die Anleitung wird eine Internetverbindung benötigt.", "Une connexion Internet est nécessaire pour voir le guide.", "Necesitas conexión a Internet para ver la guía.", "Per vedere la guida serve una connessione a Internet.", "É preciso internet para ver o guia.", "Voor de uitleg is een internetverbinding nodig.", "K zobrazení návodu je potřeba internet.", "Na zobrazenie návodu je potrebný internet.", "Для перегляду інструкції потрібен інтернет.", "Для просмотра инструкции нужен интернет.", "Kılavuzu görmek için internet gerekir.", "查看指南需要联网。"],
     "wątek {n}": ["thread {n}", "Thread {n}", "thread {n}", "hilo {n}", "thread {n}", "thread {n}", "thread {n}", "vlákno {n}", "vlákno {n}", "потік {n}", "поток {n}", "iş parçacığı {n}", "线程 {n}"],
     "Sprzęt": ["Hardware", "Hardware", "Matériel", "Hardware", "Hardware", "Hardware", "Hardware", "Hardware", "Hardvér", "Обладнання", "Оборудование", "Donanım", "硬件"],
     "Test": ["Test", "Test", "Test", "Prueba", "Test", "Teste", "Test", "Test", "Test", "Тест", "Тест", "Test", "测试"],
