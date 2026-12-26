@@ -13,6 +13,8 @@
 
   const num = (v) => typeof v === 'number' && isFinite(v);
   const cToF = (c) => c * 9 / 5 + 32;
+  // Old saved elevate=true could be a default, not an explicit user choice.
+  const adminOnStart = (cfg) => !!cfg && cfg.adminOnStart === true;
   const str = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n || 120);
 
   function hwKind(t) {
@@ -368,6 +370,6 @@
     return memSensors({ MemTotal: total, MemAvailable: free });
   }
 
-  return { NAMES, HWNAMES, TGROUPS, UNITS, TYPES, HW, MAX_SENSORS, cToF, hwKind, unit, fmtValue, plain, normalizeRows, parseHelperLine, History, csv, matches, newAlertState, evalRules, DEFAULT_RULES,
+  return { NAMES, HWNAMES, TGROUPS, UNITS, TYPES, HW, MAX_SENSORS, cToF, adminOnStart, hwKind, unit, fmtValue, plain, normalizeRows, parseHelperLine, History, csv, matches, newAlertState, evalRules, DEFAULT_RULES,
     pickTiles, parseProcStat, cpuLoads, parseMeminfo, memSensors, readLinux, parseNvidiaSmi, cpuFromOs, memFromOs, isDistance };
 });

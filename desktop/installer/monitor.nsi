@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Monitor by Paker"
 !define EXE "Monitor by Paker.exe"
 !ifndef VERSION
-  !define VERSION "0.2.11"
+  !define VERSION "0.2.12"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
