@@ -78,7 +78,7 @@ module.exports = function createEngine(deps) {
         const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
         const cmd = "Start-Process -FilePath " + lit(helperPath) + " -ArgumentList @(" + args.map(lit).join(',') + ") -Verb RunAs -WindowStyle Hidden";
         let p;
-        try { p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', cmd], { windowsHide: true, shell: false, stdio: 'ignore' }); }
+        try { p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', cmd], { windowsHide: true, shell: false, stdio: 'ignore' }); }
         catch (e) { return resolve({ ok: false, why: 'spawn' }); }
         p.on('error', () => resolve({ ok: false, why: 'spawn' }));
         p.on('close', (code) => resolve(code === 0 ? { ok: true } : { ok: false, why: 'denied' }));
@@ -110,7 +110,7 @@ module.exports = function createEngine(deps) {
     const exists = !!(helperPath && fs.existsSync(helperPath));
     S.helper = exists;
     if (!exists) { S.status = 'nohelper'; read(); return snapshot(); }
-    try { await startHelper(opts.elevate !== false); } catch (e) { S.status = 'failed'; }
+    try { await startHelper(opts.elevate === true); } catch (e) { S.status = 'failed'; }
     return snapshot();
   }
 

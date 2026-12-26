@@ -1,5 +1,5 @@
-## monitor 0.2.11
+## Monitor 0.2.12
 
-Nowy przycisk „Jak to działa”: krótkie instrukcje na ekranach programu, do przeczytania albo obejrzenia (temperatury, sprzęt, wykres, alarmy, test, widżet). Przycisk „Dodaj alarm” jest widoczny także w niższym oknie, a pole „Co ile” w historii ma wpisaną wartość.
+Odczyt czujników nie żąda automatycznie podwyższenia uprawnień przy pierwszym uruchomieniu ani na podstawie dawnego ustawienia domyślnego. Możesz świadomie włączyć rozszerzony odczyt jako administrator w Ustawieniach; system nadal kontroluje zgodę UAC. Bez omijania zasad wykonywania PowerShell. Zachowano tryb podstawowy i dotychczasowe funkcje.
 
-New “How it works” button: short guides on the app’s own screens, to read or watch (temperatures, hardware, chart, alarms, benchmark, widget). The “Add alarm” button stays visible in a lower window, and the interval field in the history has a value.
+Sensor reading no longer requests elevation by default or from legacy default settings. Administrator sensor reading is an explicit opt-in in Settings and still requires the operating system's UAC approval. No PowerShell execution-policy bypass. Basic mode and existing features remain available.

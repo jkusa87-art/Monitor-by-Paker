@@ -76,7 +76,7 @@ Monitor sprzętu z rodziny Paker: temperatury, obciążenie, zegary, wentylatory
 | Widżet na pulpicie | ✔ | ✔ | — |
 
 ## Skąd bierzemy odczyty
-- **Windows**: pomocnik `PakerSensors.exe` używa biblioteki [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (licencja MPL-2.0). Pomocnik jest uruchamiany jako administrator (okno UAC) i przesyła odczyty do programu lokalnym potokiem o losowej nazwie. Nie zapisuje plików i nie łączy się z siecią.
+- **Windows**: pomocnik `PakerSensors.exe` używa biblioteki [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (licencja MPL-2.0). Pomocnik domyślnie działa bez żądania dodatkowych uprawnień. Więcej czujników można włączyć dobrowolnie w ustawieniach, zaznaczając odczyt jako administrator; po ponownym uruchomieniu system pokaże okno UAC. Pomocnik przesyła odczyty do programu lokalnym potokiem o losowej nazwie. Nie zapisuje plików i nie łączy się z siecią.
 - Temperatury procesora i część czujników płyty głównej wymagają sterownika **PawnIO** (https://pawnio.eu, albo `winget install PawnIO`). Program go **nie instaluje** – decyzja należy do Ciebie. Bez niego działa reszta (obciążenie, pamięć, karta graficzna, dyski, bateria).
 - Programy zabezpieczające i anty-cheaty mogą ostrzegać przed sterownikami do odczytu sprzętu – to dotyczy PawnIO i podobnych narzędzi (HWMonitor, LibreHardwareMonitor).
 - **Linux**: pliki `/sys/class/hwmon`, `/sys/class/thermal`, `/sys/class/power_supply`, `/proc/stat`, `/proc/meminfo`; opcjonalnie `nvidia-smi` dla kart NVIDIA (uruchamiane bez powłoki).

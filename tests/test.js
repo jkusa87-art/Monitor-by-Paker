@@ -174,6 +174,21 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   near(sn.sensors.find((x) => x.id === 'cpu/load/total').value, 66.6667, 0.01); near(sn.sensors.find((x) => x.id === 'mem/load').value, 75);
   engB.stop();
 
+  /* ---- uprawnienia: domyślnie brak podwyższenia, stary zapis nie jest zgodą ---- */
+  assert.strictEqual(M.adminOnStart(undefined), false);
+  assert.strictEqual(M.adminOnStart({ elevate: true }), false);
+  assert.strictEqual(M.adminOnStart({ adminOnStart: 'true' }), false);
+  assert.strictEqual(M.adminOnStart({ adminOnStart: false }), false);
+  assert.strictEqual(M.adminOnStart({ adminOnStart: true }), true);
+  const optDir = fsr.mkdtempSync(path.join(os.tmpdir(), 'mon-optin-'));
+  try {
+    for (const [options, expected] of [[undefined, false], [{}, false], [{ elevate: 'true' }, false], [{ elevate: false }, false]]) {
+      const flags = [];
+      const safe = createEngine({ core: M, fs: { existsSync: () => true }, os: { cpus: () => cpus, totalmem: () => 1, freemem: () => 1 }, path, net, execFile: null, spawn: null, platform: 'win32', helperPath: 'PakerSensors.exe', tmpdir: optDir, addrFor: (nm) => path.join(optDir, nm + '.sock'), launch: async (name, elevated) => { flags.push(elevated); return { ok: false, why: 'test only' }; } });
+      try { await safe.start(options); assert.deepStrictEqual(flags, [expected]); } finally { safe.stop(); }
+    }
+  } finally { fsr.rmSync(optDir, { recursive: true, force: true }); }
+
   /* ---- silnik: pomocnik przez potok (gniazdo uniksowe w teście) ---- */
   const dir = fsr.mkdtempSync(path.join(os.tmpdir(), 'mon-'));
   const sock = (nm) => path.join(dir, nm + '.sock');

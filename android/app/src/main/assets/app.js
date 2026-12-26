@@ -30,7 +30,7 @@
   const H = window.PakerHw;
 
   /* ====================== ustawienia i stan ====================== */
-  const cfg = Object.assign({ f: false, interval: 1000, elevate: true, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 0, scope: 'chart' }, store.get('cfg', {}));
+  const cfg = Object.assign({ f: false, interval: 1000, adminOnStart: false, sound: false, sys: true, win: 300, pins: [], chart: [], rules: null, step: 0, scope: 'chart' }, store.get('cfg', {}));
   if (!Array.isArray(cfg.rules)) cfg.rules = M.DEFAULT_RULES.map((r) => Object.assign({}, r));
   if (![0, 5000, 30000, 60000].includes(cfg.step)) cfg.step = 0; // dawna wartość 1000 zostawiała puste pole „Co ile”
   const saveCfg = () => store.set('cfg', cfg);
@@ -458,8 +458,8 @@
     /* ustawienia programu są zakładką w oknie ikony ustawień */
     window.PakerProgramSettings = { mount(root) { const c = $('#setCard'); root.appendChild(c); renderSettings(); return () => { $('#pgSet').appendChild(c); }; } };
     if (desktop) {
-      $('#uDesk').hidden = false; $('#uElev').checked = !!cfg.elevate;
-      $('#uElev').onchange = () => { cfg.elevate = $('#uElev').checked; saveCfg(); };
+      $('#uDesk').hidden = false; $('#uElev').checked = M.adminOnStart(cfg);
+      $('#uElev').onchange = () => { cfg.adminOnStart = $('#uElev').checked; saveCfg(); };
       const wb = $('#uWidget');
       const wl = async () => { const o = await window.paker.monWidget('state'); wb.textContent = T(o ? 'Ukryj widżet' : 'Pokaż widżet'); wb.dataset.open = o ? '1' : ''; };
       wb.onclick = async () => { await window.paker.monWidget(wb.dataset.open ? 'close' : 'open'); setTimeout(wl, 300); };
@@ -522,7 +522,7 @@
 
   if (!widgetMode) for (const k of Object.keys(TABS)) $('#tab' + k).onclick = () => showTab(k);
   (async () => {
-    if (desktop && !widgetMode) { try { info = await window.paker.monStart({ elevate: !!cfg.elevate }); } catch (e) { /* tryb podstawowy */ } }
+    if (desktop && !widgetMode) { try { info = await window.paker.monStart({ elevate: M.adminOnStart(cfg) }); } catch (e) { /* tryb podstawowy */ } }
     startLoop();
   })();
 

@@ -96,7 +96,7 @@ else {
     return !!w && e.senderFrame === e.sender.mainFrame && String(e.senderFrame.url).split('#')[0] === APP_URL;
   };
   const slim = (s) => ({ mode: s.mode, status: s.status, driver: s.driver, admin: s.admin, helper: s.helper, t: s.t, sensors: s.sensors });
-  ipcMain.handle('monStart', async (e, o) => { if (!monTrusted(e)) return null; return slim(await engine.start({ elevate: !!(o && o.elevate) })); });
+  ipcMain.handle('monStart', async (e, o) => { if (!monTrusted(e)) return null; return slim(await engine.start({ elevate: !!o && o.elevate === true })); });
   ipcMain.handle('monRead', (e) => (monTrusted(e) ? slim(engine.read()) : null));
   ipcMain.handle('monHw', (e) => (monTrusted(e) ? engine.hardware() : null));
   /* PawnIO: podpisany sterownik, bez którego Windows nie poda temperatur, napięć i mocy procesora. Instalację (z oficjalnego
