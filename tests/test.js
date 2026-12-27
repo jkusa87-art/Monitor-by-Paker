@@ -180,23 +180,25 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   assert.strictEqual(M.adminOnStart({ adminOnStart: 'true' }), false);
   assert.strictEqual(M.adminOnStart({ adminOnStart: false }), false);
   assert.strictEqual(M.adminOnStart({ adminOnStart: true }), true);
+  const pipeAddress = (dir, nm) => process.platform === 'win32' ? '\\\\.\\pipe\\' + nm : path.join(dir, nm + '.sock');
   const optDir = fsr.mkdtempSync(path.join(os.tmpdir(), 'mon-optin-'));
   try {
     for (const [options, expected] of [[undefined, false], [{}, false], [{ elevate: 'true' }, false], [{ elevate: false }, false]]) {
       const flags = [];
-      const safe = createEngine({ core: M, fs: { existsSync: () => true }, os: { cpus: () => cpus, totalmem: () => 1, freemem: () => 1 }, path, net, execFile: null, spawn: null, platform: 'win32', helperPath: 'PakerSensors.exe', tmpdir: optDir, addrFor: (nm) => path.join(optDir, nm + '.sock'), launch: async (name, elevated) => { flags.push(elevated); return { ok: false, why: 'test only' }; } });
+      const safe = createEngine({ core: M, fs: { existsSync: () => true }, os: { cpus: () => cpus, totalmem: () => 1, freemem: () => 1 }, path, net, execFile: null, spawn: null, platform: 'win32', helperPath: 'PakerSensors.exe', tmpdir: optDir, addrFor: (nm) => pipeAddress(optDir, nm), launch: async (name, elevated) => { flags.push(elevated); return { ok: false, why: 'test only' }; } });
       try { await safe.start(options); assert.deepStrictEqual(flags, [expected]); } finally { safe.stop(); }
     }
   } finally { fsr.rmSync(optDir, { recursive: true, force: true }); }
 
-  /* ---- silnik: pomocnik przez potok (gniazdo uniksowe w teście) ---- */
+  /* ---- silnik: pomocnik przez rzeczywisty potok Windows lub gniazdo uniksowe ---- */
   const dir = fsr.mkdtempSync(path.join(os.tmpdir(), 'mon-'));
-  const sock = (nm) => path.join(dir, nm + '.sock');
+  const sock = (nm) => pipeAddress(dir, nm);
   const line = (v, extra) => JSON.stringify({ v: 1, driver: true, admin: true, s: [['/cpu/t', 'Intel', 'Cpu', 'Temperature', 'Package', v]].concat(extra || []) }) + '\n';
-  let client = null, launches = [];
+  let client = null, launches = [], connectedName = null;
   const launch = async (name, elevate) => {
     launches.push(elevate);
     if (elevate && launches.length === 1) return { ok: false, why: 'denied' };  // użytkownik odmówił UAC → próba bez uprawnień
+    connectedName = name;
     client = net.connect(sock(name)); client.on('error', () => {}); await new Promise((r) => client.once('connect', r));
     client.write('śmieci bez json\n{"v":1,"s":"zle"}\n'); client.write(line(55.5));
     return { ok: true };
@@ -207,7 +209,8 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   await new Promise((r) => setTimeout(r, 100));
   sn = engW.read();
   assert.strictEqual(sn.mode, 'helper'); assert.strictEqual(sn.sensors.length, 1); assert.strictEqual(sn.sensors[0].value, 55.5); assert.ok(sn.driver && sn.admin);
-  const c2 = net.connect(sock(fsr.readdirSync(dir).filter((f) => f.endsWith('.sock'))[0].replace('.sock', ''))); c2.on('error', () => {}); await new Promise((r) => c2.once('connect', r));
+  assert.ok(connectedName);
+  const c2 = net.connect(sock(connectedName)); c2.on('error', () => {}); await new Promise((r) => c2.once('connect', r));
   c2.write(line(99)); await new Promise((r) => setTimeout(r, 80));            // drugie połączenie jest odrzucane
   assert.strictEqual(engW.read().sensors[0].value, 55.5);
   client.write(line(61.5, [['/fan', 'Płyta', 'Motherboard', 'Fan', 'Fan #1', 900]])); await new Promise((r) => setTimeout(r, 80));
@@ -216,7 +219,7 @@ const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-6), a + ' != ' +
   for (let i = 0; i < 100 && engW.info().mode === 'helper'; i++) await new Promise((r) => setTimeout(r, 50));
   assert.notStrictEqual(engW.info().mode, 'helper');
   engW.stop(); c2.destroy(); if (client) client.destroy();
-  assert.ok(fsr.readdirSync(dir).filter((f) => f.endsWith('.sock')).length === 0);
+  if (process.platform !== 'win32') assert.ok(fsr.readdirSync(dir).filter((f) => f.endsWith('.sock')).length === 0);
   fsr.rmSync(dir, { recursive: true, force: true });
 
   /* ---- nazwa potoku w launcherze ---- */
