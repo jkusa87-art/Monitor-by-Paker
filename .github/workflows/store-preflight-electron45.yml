@@ -1,0 +1,94 @@
+{
+  "name": "Monitor-by-Paker — Store Electron 45 isolated preflight (no publication)",
+  "on": {
+    "push": {
+      "branches": [
+        "store-preflight-electron45-20261227"
+      ],
+      "paths": [
+        ".github/workflows/store-preflight-electron45.yml",
+        "desktop/package.json"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "store-preflight-electron45",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "review": {
+      "if": "github.repository == 'jkusa87-art/Monitor-by-Paker' && github.ref == 'refs/heads/store-preflight-electron45-20261227'",
+      "runs-on": "windows-latest",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": 22
+          }
+        },
+        {
+          "name": "Run existing exact-source functional regressions",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference='Stop'\nnode tests/test.js\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/test.js'}\nnode tests/release.cjs\nif($LASTEXITCODE -ne 0){throw 'Regression failed: tests/release.cjs'}"
+        },
+        {
+          "name": "Resolve pinned review dependencies and audit",
+          "shell": "pwsh",
+          "working-directory": "desktop",
+          "run": "$ErrorActionPreference='Stop'\n# A fresh disposable checkout must resolve and install in one pass so npm writes the actually installed dependency lock.\nnpm install --no-audit --no-fund\nif($LASTEXITCODE -ne 0){throw 'Dependency installation failed'}\nif((node -p \"require('electron/package.json').version\") -ne '45.8.2'){throw 'Electron version mismatch'}\nnpm audit --omit=dev --json | Set-Content -Encoding UTF8 ../review-audit-production.json\n$prod=$LASTEXITCODE\nnpm audit --json | Set-Content -Encoding UTF8 ../review-audit-full.json\n$full=$LASTEXITCODE\nWrite-Host \"Audit exit: production=$prod full=$full\"\nCopy-Item package-lock.json ../review-package-lock.json\nif($prod -ne 0 -or $full -ne 0){throw 'Dependency audit requires review'}"
+        },
+        {
+          "uses": "actions/setup-dotnet@v4",
+          "with": {
+            "dotnet-version": "8.0.x"
+          }
+        },
+        {
+          "name": "Build existing sensor helper in disposable VM",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference='Stop'\ndotnet publish desktop/helper-src -c Release -o desktop/helper-bin\nif($LASTEXITCODE -ne 0){throw 'Sensor helper build failed'}\nforeach($f in @('PakerSensors.exe','LibreHardwareMonitorLib.dll','HidSharp.dll')){if(-not(Test-Path (Join-Path 'desktop/helper-bin' $f))){throw \"Missing sensor helper component $f\"}}\nWrite-Host 'Helper built; complete native component licensing remains pending.'"
+        },
+        {
+          "name": "Build Windows layout without publication",
+          "shell": "pwsh",
+          "working-directory": "desktop",
+          "env": {
+            "CSC_IDENTITY_AUTO_DISCOVERY": "false"
+          },
+          "run": "$ErrorActionPreference='Stop'\nnpm run dist:win -- --publish never\nif($LASTEXITCODE -ne 0){throw 'Windows layout build failed'}\nif(-not(Test-Path 'dist/win-unpacked' -PathType Container)){throw 'Build layout missing'}"
+        },
+        {
+          "name": "Test packaged sensor helper via isolated named pipe without elevation",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference='Stop'\n$dir=(Resolve-Path desktop/dist/win-unpacked/resources/helper).Path\nforeach($f in @('PakerSensors.exe','LibreHardwareMonitorLib.dll','HidSharp.dll')){if(-not(Test-Path (Join-Path $dir $f))){throw \"Missing packaged helper component $f\"}}\n$name='paker-monitor-review-'+[guid]::NewGuid().ToString('N')\n$srv=[IO.Pipes.NamedPipeServerStream]::new($name,[IO.Pipes.PipeDirection]::In,1,[IO.Pipes.PipeTransmissionMode]::Byte,[IO.Pipes.PipeOptions]::Asynchronous)\n$p=$null;$reader=$null\ntry{$p=Start-Process -FilePath (Join-Path $dir 'PakerSensors.exe') -ArgumentList '--pipe',$name,'--interval','500' -PassThru -WindowStyle Hidden\nif(-not $srv.WaitForConnectionAsync().Wait(30000)){throw 'Helper did not connect'}\n$reader=[IO.StreamReader]::new($srv);$task=$reader.ReadLineAsync();if(-not $task.Wait(30000)){throw 'No helper response'}\n$o=$task.Result|ConvertFrom-Json;if($o.v -ne 1){throw 'Invalid protocol'};Write-Host 'PASS: helper protocol on disposable VM; physical hardware not verified.'\n}finally{if($p -and -not $p.HasExited){Stop-Process -Id $p.Id -Force};if($reader){$reader.Dispose()};$srv.Dispose()}"
+        },
+        {
+          "name": "Verify real start from Windows layout (not MSIX installation)",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference='Stop'\n$layout=Join-Path $PWD 'desktop/dist/win-unpacked'\n$exe=Join-Path $layout 'Monitor by Paker.exe'\nif(-not(Test-Path -LiteralPath $exe -PathType Leaf)){throw 'Expected application executable missing'}\nforeach($f in @('LICENSE.electron.txt','LICENSES.chromium.html')){if(-not(Test-Path (Join-Path $layout $f))){throw \"Missing runtime notice $f\"}}\n$proc=Start-Process -FilePath $exe -PassThru\ntry {\n $visible=$false\n for($i=0;$i -lt 60;$i++){Start-Sleep -Seconds 1;$proc.Refresh();if($proc.HasExited){throw 'Application exited before showing window'};if($proc.MainWindowHandle -ne [IntPtr]::Zero){$visible=$true;break}}\n if(-not $visible){throw 'No visible application window'}\n Start-Sleep -Seconds 3;$proc.Refresh();if($proc.HasExited){throw 'Application exited unexpectedly'}\n [ordered]@{sourceCommit=$env:GITHUB_SHA;baseCommit='ad1c0df792d4e329677dfb63428f09eaff617d2a';electron='45.8.2';version='0.2.12';exeSha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();start='passed';msixInstallation='not tested';hardware='not tested';distributionLicenceClearance='pending';storeSubmission='not submitted'}|ConvertTo-Json|Set-Content -Encoding UTF8 review-provenance.json\n} finally {if(-not $proc.HasExited){& taskkill.exe /PID $proc.Id /T /F | Out-Null}}"
+        },
+        {
+          "name": "Retain small review evidence only",
+          "if": "always()",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "store-preflight-review-evidence",
+            "path": "review-audit-*.json\nreview-package-lock.json\nreview-provenance.json",
+            "if-no-files-found": "warn",
+            "retention-days": 7
+          }
+        }
+      ]
+    }
+  }
+}
