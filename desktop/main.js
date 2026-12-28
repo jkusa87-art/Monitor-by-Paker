@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, Menu, shell, dialog, session } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const path = require('path');
 const saveDir = require('./paker-folder')('Monitor', 'Monitor'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const fs = require('fs');
