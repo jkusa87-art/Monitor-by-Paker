@@ -1,5 +1,5 @@
-## Monitor 0.2.12
+## Monitor 0.2.13
 
-Odczyt czujników nie żąda automatycznie podwyższenia uprawnień przy pierwszym uruchomieniu ani na podstawie dawnego ustawienia domyślnego. Możesz świadomie włączyć rozszerzony odczyt jako administrator w Ustawieniach; system nadal kontroluje zgodę UAC. Bez omijania zasad wykonywania PowerShell. Zachowano tryb podstawowy i dotychczasowe funkcje.
+Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”. Pominięta wersja już nie wraca, a o następnej program zapyta znowu.
 
-Sensor reading no longer requests elevation by default or from legacy default settings. Administrator sensor reading is an explicit opt-in in Settings and still requires the operating system's UAC approval. No PowerShell execution-policy bypass. Basic mode and existing features remain available.
+When a new version is out, the program asks: “Update” or “Skip”. A skipped version does not come back, and the program asks again about the next one.
