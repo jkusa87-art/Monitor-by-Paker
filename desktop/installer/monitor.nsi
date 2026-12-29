@@ -4,15 +4,20 @@ ManifestDPIAware true
 !define APPNAME "Monitor by Paker"
 !define EXE "Monitor by Paker.exe"
 !ifndef VERSION
-  !define VERSION "0.2.14"
+  !define VERSION "0.2.15"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
 !endif
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerMonitor"
 
+!ifdef LEGACY ; 32 bity, Windows 7 i nowsze
+OutFile "Monitor-Windows7.exe"
+InstallDir "$PROGRAMFILES32\Monitor by Paker"
+!else
 OutFile "Monitor-Setup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\Monitor by Paker"
+!endif
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
@@ -29,6 +34,9 @@ VIAddVersionKey "CompanyName" "Paker"
 !include "x64.nsh"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
+!ifdef LEGACY
+  !include "WinVer.nsh"
+!endif
 !include "nsDialogs.nsh"
 !include "skroty.nsh"
 
@@ -45,7 +53,11 @@ VIAddVersionKey "CompanyName" "Paker"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
 
 !define MUI_WELCOMEPAGE_TITLE "$(T_WELCOME)"
-!define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)"
+!ifdef LEGACY
+  !define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)$\r$\n$\r$\n$(T_WIN7)"
+!else
+  !define MUI_WELCOMEPAGE_TEXT "$(T_WELCOME_TEXT)"
+!endif
 
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeAnimShow
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE WelcomeAnimLeave
@@ -117,6 +129,9 @@ FunctionEnd
 !insertmacro MUI_LANGUAGE "Turkish"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !include "langpage.nsh"
+!ifdef LEGACY
+  !include "win7.nsh"
+!endif
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 LangString APPTITLE ${LANG_POLISH} "Monitor by Paker"
@@ -258,6 +273,9 @@ Section "Program" SecMain
   ${If} $0 != "Monitor by Paker"
     StrCpy $INSTDIR "$INSTDIR\Monitor by Paker"
   ${EndIf}
+!ifdef LEGACY
+  !insertmacro PakerInnaKopia "${UNINSTKEY}"
+!endif
   SetOutPath "$INSTDIR"
   ; stary interfejs usuwany, by nie zostały nieużywane pliki po aktualizacji
   Delete "$INSTDIR\Uninstall Monitor by Paker.exe"
@@ -304,16 +322,28 @@ FunctionEnd
 
 Function .onInit
   Call LangParse
+!ifdef LEGACY
+  ${IfNot} ${AtLeastWin7}
+    MessageBox MB_ICONSTOP "$(M_WIN7)"
+    Abort
+  ${EndIf}
+  ${If} ${RunningX64} ; ten sam wpis co wydanie 64-bitowe, żeby widział go Menedżer
+    SetRegView 64
+  ${EndIf}
+!else
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "$(M_X64)"
     Abort
   ${EndIf}
   SetRegView 64
+!endif
 FunctionEnd
 
 Function un.onInit
   !insertmacro MUI_UNGETLANGUAGE
-  SetRegView 64
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
 FunctionEnd
 
 Section "Uninstall"

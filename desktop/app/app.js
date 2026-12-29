@@ -210,7 +210,7 @@
       const st = hist.stats(s.id);
       if (st) { tr.querySelector('.mn').textContent = M.fmtValue(s.type, st.min, { f: cfg.f }); tr.querySelector('.mx').textContent = M.fmtValue(s.type, st.max, { f: cfg.f }); }
     }
-    $('#sDrv').hidden = !(desktop && info.mode === 'helper' && !info.driver);
+    $('#sDrv').hidden = !(desktop && !/ Electron\/22\./.test(navigator.userAgent) && info.mode === 'helper' && !info.driver);
     renderTiles();
   }
   ['#sFilter', '#sType'].forEach((s) => { const el = $(s); if (el) el.oninput = el.onchange = () => { sig = ''; renderSensors(); }; });

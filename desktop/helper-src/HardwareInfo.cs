@@ -20,7 +20,10 @@ internal static class HardwareInfo
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void CpuidCall(uint leaf, uint sub, [Out] uint[] result);
 
     // push rbx; mov eax,ecx; mov ecx,edx; cpuid; mov [r8..],eax/ebx/ecx/edx; pop rbx; ret
-    private static readonly byte[] Code = { 0x53, 0x89, 0xC8, 0x89, 0xD1, 0x0F, 0xA2, 0x41, 0x89, 0x00, 0x41, 0x89, 0x58, 0x04, 0x41, 0x89, 0x48, 0x08, 0x41, 0x89, 0x50, 0x0C, 0x5B, 0xC3 };
+    private static readonly byte[] Code64 = { 0x53, 0x89, 0xC8, 0x89, 0xD1, 0x0F, 0xA2, 0x41, 0x89, 0x00, 0x41, 0x89, 0x58, 0x04, 0x41, 0x89, 0x48, 0x08, 0x41, 0x89, 0x50, 0x0C, 0x5B, 0xC3 };
+    // 32 bity (stdcall): push ebx; push edi; mov eax,[esp+12]; mov ecx,[esp+16]; mov edi,[esp+20]; cpuid; mov [edi..],eax/ebx/ecx/edx; pop edi; pop ebx; ret 12
+    private static readonly byte[] Code32 = { 0x53, 0x57, 0x8B, 0x44, 0x24, 0x0C, 0x8B, 0x4C, 0x24, 0x10, 0x8B, 0x7C, 0x24, 0x14, 0x0F, 0xA2, 0x89, 0x07, 0x89, 0x5F, 0x04, 0x89, 0x4F, 0x08, 0x89, 0x57, 0x0C, 0x5F, 0x5B, 0xC2, 0x0C, 0x00 };
+    private static byte[] Code { get { return IntPtr.Size == 8 ? Code64 : Code32; } }
 
     private static string Hex(byte[] b, int from)
     {
@@ -53,7 +56,7 @@ internal static class HardwareInfo
             };
             call(0, 0, r); uint max = r[0];
             call(0x80000000, 0, r); uint maxExt = r[0];
-            int n = Math.Min(Environment.ProcessorCount, 64);
+            int n = Math.Min(Environment.ProcessorCount, IntPtr.Size * 8);
             Thread.BeginThreadAffinity();
             IntPtr thread = GetCurrentThread();
             UIntPtr before = UIntPtr.Zero;

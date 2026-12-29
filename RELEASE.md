@@ -1,5 +1,5 @@
-## Monitor 0.2.14
+## Monitor 0.2.15
 
-Na komputerze prawy przycisk myszy w polach tekstowych otwiera menu „Wytnij, Kopiuj, Wklej, Zaznacz wszystko”, więc tekst można wkleić myszą.
+Nowość: osobny plik `Monitor-Windows7.exe` dla starszych komputerów – 32-bitowy, dla Windows 7, 8.1, 10 i 11 (wersja testowa). Nie był sprawdzony na prawdziwym Windows 7, tylko na nowszym Windows. Korzysta ze starszego silnika bez nowych poprawek bezpieczeństwa, więc na Windows 10 i 11 (64 bity) wybierz zwykły `Monitor-Windows.exe`. Czujniki wymagają .NET Framework 4.7.2 (Windows 7 go nie ma, trzeba go doinstalować); bez niego widać tylko procesor i pamięć. Temperatur procesora to wydanie nie podaje.
 
-On computers, right-clicking a text field opens a “Cut, Copy, Paste, Select all” menu, so text can be pasted with the mouse.
+New: a separate `Monitor-Windows7.exe` for older computers – 32-bit, for Windows 7, 8.1, 10 and 11 (test version). It has not been checked on a real Windows 7, only on a newer Windows. It uses an older engine without new security fixes, so on 64-bit Windows 10 and 11 choose the regular `Monitor-Windows.exe`. Sensors require .NET Framework 4.7.2 (Windows 7 does not include it, it has to be installed); without it only the processor and memory are shown. This edition does not provide processor temperatures.

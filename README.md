@@ -25,6 +25,7 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | System | Plik |
 |---|---|
 | **Windows 10 i 11** | [`Monitor-Windows.exe`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Windows.exe) |
+| **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`Monitor-Windows7.exe`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Windows7.exe) |
 | **Android** | [`Monitor-Android.apk`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Android.apk) |
 | **Linux** | [`Monitor-Linux.AppImage`](https://github.com/jkusa87-art/Monitor-by-Paker/releases/latest/download/Monitor-Linux.AppImage) |
 
