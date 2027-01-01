@@ -37,7 +37,7 @@ function appTitle() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 780, minWidth: 700, minHeight: 520, backgroundColor: '#0f1420',
+    width: 1180, height: 780, minWidth: 700, minHeight: 520, backgroundColor: '#0b101b',
     title: appTitle(), icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -123,7 +123,7 @@ else {
     if (act === 'close') { if (wwin && !wwin.isDestroyed()) wwin.close(); return false; }
     if (act === 'open' && !(wwin && !wwin.isDestroyed())) {
       wwin = new BrowserWindow({
-        width: 280, height: 240, minWidth: 200, minHeight: 120, frame: false, alwaysOnTop: true, backgroundColor: '#0f1420', skipTaskbar: false,
+        width: 280, height: 240, minWidth: 200, minHeight: 120, frame: false, alwaysOnTop: true, backgroundColor: '#0b101b', skipTaskbar: false,
         title: appTitle(), icon: path.join(__dirname, 'icon.png'),
         webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
       });

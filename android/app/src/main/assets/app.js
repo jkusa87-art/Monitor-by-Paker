@@ -324,7 +324,7 @@
     const ctx = cvs.getContext('2d'), dpr = window.devicePixelRatio || 1, W = cvs.clientWidth || 600, H = 300;
     cvs.width = W * dpr; cvs.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const css = getComputedStyle(document.documentElement), line = css.getPropertyValue('--line').trim() || '#2a3550', mut = css.getPropertyValue('--mut').trim() || '#8b97b3';
+    const css = getComputedStyle(document.documentElement), line = css.getPropertyValue('--line').trim() || '#263147', mut = css.getPropertyValue('--mut').trim() || '#b3bfd3';
     const ids = cfg.chart.filter((id) => hist.data.has(id)), win = cfg.win * 1000, now = Date.now(), t0 = now - win;
     const L = 46, R = 10, Tp = 10, B = 22, pw = W - L - R, ph = H - Tp - B;
     ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = mut; ctx.strokeStyle = line; ctx.lineWidth = 1;
