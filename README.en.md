@@ -16,7 +16,7 @@
 
 **Shows what your hardware is doing.**
 
-Monitor for temperatures, load, clocks, fans, voltages and battery: a sensor list, live chart, overheating alarms, history with CSV export and a desktop widget. Windows uses LibreHardwareMonitor, Linux reads /sys, Android shows what the system exposes.
+Monitor for temperatures, load, clocks, fans, voltages and battery: a sensor list, live chart, overheating alarms, history with CSV export and a desktop widget. Android shows what the system exposes.
 
 ## 📥 Download
 
